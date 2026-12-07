@@ -18,6 +18,7 @@ const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 const DEV_URL = process.env.TASKHUB_DEV_URL || "http://127.0.0.1:3000";
 const useDevServer = !app.isPackaged && process.env.TASKHUB_DEV === "1";
 const isSmokeTest = process.env.TASKHUB_SMOKE === "1";
+const isHiddenTest = process.env.TASKHUB_HIDDEN === "1";
 
 if (isSmokeTest) {
   const smokeProfile = path.join(app.getPath("temp"), "taskhub-smoke-profile");
@@ -286,7 +287,7 @@ function createWindow() {
   Menu.setApplicationMenu(null);
 
   mainWindow.once("ready-to-show", () => {
-    if (!isSmokeTest) mainWindow.show();
+    if (!isSmokeTest && !isHiddenTest) mainWindow.show();
   });
 
   mainWindow.on("close", persistWindowState);
