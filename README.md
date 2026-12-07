@@ -138,7 +138,9 @@ O teste abre o app em um perfil temporário e verifica:
 - `localStorage`;
 - cadastro local com PBKDF2;
 - sessão persistida;
-- dashboard após o cadastro.
+- dashboard após o cadastro;
+- execução real de `.bat` (inclusive com espaço no caminho);
+- recusa de extensão inválida e de automação sem permissão `execute`.
 
 ### Observações do app Windows
 
@@ -148,6 +150,15 @@ O teste abre o app em um perfil temporário e verifica:
 - Links externos abrem no navegador padrão.
 - O app carrega o build do site via protocolo interno `taskhub://`.
 - O ícone e o nome do aplicativo são configurados em `windows/build` e `windows/package.json`.
+
+### Automações no app Windows
+
+- O próprio TaskHub executa os scripts `.bat`, `.cmd` e `.ps1` cadastrados.
+- **Não existe serviço/agente em segundo plano**: a execução só acontece enquanto o app estiver aberto.
+- Se o computador estiver desligado, suspenso ou o app fechado no horário agendado, a execução **não** é recuperada depois (sem catch-up).
+- A execução manual e a agendada usam o mesmo executor no processo principal do Electron, com timeout de 5 minutos.
+- Caminhos de rede, travessia de diretório, extensões não permitidas e automações sem a permissão `execute` são recusados.
+- Se a mesma conta estiver aberta em dois computadores, ambos podem executar o mesmo horário. Evite manter dois apps abertos com a mesma automação agendada.
 
 ---
 
@@ -198,6 +209,7 @@ Nada precisa ser duplicado no site para essa etapa.
 - Bloqueio temporário após 5 tentativas de login.
 - CSP restritiva no site (Vercel) e no app Windows.
 - `contextIsolation` + `sandbox` no Electron; sem `nodeIntegration`.
+- Execução de scripts restrita a `.bat`, `.cmd` e `.ps1`, com caminho absoluto validado, permissão `execute`, saída limitada e timeout de 5 minutos.
 - Nunca versione `site/.env` nem use `service_role` no cliente.
 - A chave `anon` é pública por design; a proteção real é o RLS.
 
@@ -205,7 +217,7 @@ Nada precisa ser duplicado no site para essa etapa.
 
 ## 🧭 Limitações atuais
 
-- Execução real de automações `.bat` ainda é simulada; depende do agente Windows (Fase 2).
+- Automações não rodam com o app fechado ou o computador desligado, e horários perdidos não são recuperados.
 - Sincronização em tempo real e fila offline entre dispositivos ainda não implementadas.
 - Instalador Windows sem assinatura digital.
 - Versão Android ainda não iniciada.

@@ -21,7 +21,9 @@
 - `contextIsolation`, `sandbox` e `nodeIntegration: false`.
 - Links externos no navegador padrão; instância única; janela com tamanho/posição salvos.
 - Dados locais em `%APPDATA%\TaskHub`.
-- Teste automatizado (`npm run smoke`) valida carregamento, Web Crypto, localStorage, cadastro com PBKDF2, sessão e dashboard.
+- Executor real de automações `.bat`, `.cmd` e `.ps1` via IPC no processo principal, com timeout, saída limitada e validação de caminho/permissão.
+- Agendador roda no renderer somente com o app aberto; horários perdidos não são recuperados (sem agente/serviço em segundo plano).
+- Teste automatizado (`npm run smoke`) valida carregamento, Web Crypto, localStorage, cadastro com PBKDF2, sessão, dashboard e execução real de `.bat`.
 - Instalador ainda sem assinatura digital.
 
 ---
@@ -46,6 +48,8 @@
 | `npm audit` (site) | ✅ 0 vulnerabilidades |
 | Smoke test do Electron (dev) | ✅ |
 | Smoke test do build empacotado | ✅ |
+| Execução real de `.bat` no app | ✅ |
+| Recusa de extensão/permissão inválida | ✅ |
 | Instalador NSIS | ✅ gerado |
 | Fluxo Supabase real | ⏳ requer credenciais |
 
@@ -71,6 +75,7 @@ TaskHub/
 - PBKDF2-HMAC-SHA256 (600k iterações) no modo local.
 - CSP no site e no app Windows.
 - Electron com sandbox e sem Node no renderer.
+- Executor de automações com caminho absoluto validado, extensões permitidas, permissão `execute`, saída limitada e timeout de 5 minutos.
 - `.env` fora do Git; sem `service_role` no cliente.
 
 ---
@@ -84,10 +89,12 @@ TaskHub/
 - [ ] Heartbeat de presença dos dispositivos.
 
 ### Windows
+- [x] Executor real de `.bat`/`.cmd`/`.ps1` com o app aberto.
+- [x] Agendador local sem agente/serviço em segundo plano.
+- [ ] Notificação nativa quando uma automação agendada falhar.
 - [ ] Assinatura digital do instalador.
 - [ ] Atualização automática.
-- [ ] Agente local para executar `.bat` de verdade.
-- [ ] Ícone próprio na bandeja e notificações nativas.
+- [ ] Ícone próprio na bandeja.
 
 ### Android
 - [ ] Projeto Capacitor.
@@ -98,8 +105,9 @@ TaskHub/
 
 ## 🐛 Limitações conhecidas
 
-1. Automações executam de forma simulada; falta o agente Windows.
-2. Sem Realtime/fila offline, a sincronização entre aparelhos é por carregamento/salvamento.
-3. Instalador Windows não assinado.
-4. Versão Android ainda não iniciada.
-5. Fluxo Supabase precisa ser validado com um projeto real.
+1. O computador executa o `.bat` cada vez que o horário chega - só acontece se estiver ligado **e** com o app aberto. Se nenhum desses condições for verdadeira, a execução é pulada **(sem catch-up)**.
+2. Dois PCs com a mesma conta podem executar a mesma automação no mesmo horário (não há coordenação entre dispositivos).
+3. Sem Realtime/fila offline, a sincronização entre aparelhos é por carregamento/salvamento.
+4. Instalador Windows não assinado.
+5. Versão Android ainda não iniciada.
+6. Fluxo Supabase precisa ser validado com um projeto real.

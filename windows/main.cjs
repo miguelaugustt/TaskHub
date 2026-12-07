@@ -4,11 +4,13 @@ const {
   app,
   BrowserWindow,
   Menu,
+  ipcMain,
   protocol,
   screen,
   session,
   shell,
 } = require("electron");
+const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -63,6 +65,12 @@ const MIME_TYPES = {
   ".otf": "font/otf",
   ".map": "application/json; charset=utf-8",
 };
+
+const AUTOMATION_EXTENSIONS = new Set([".bat", ".cmd", ".ps1"]);
+const AUTOMATION_TIMEOUT_MS = 5 * 60 * 1000;
+const AUTOMATION_MAX_OUTPUT = 64 * 1024;
+const runningAutomationKeys = new Set();
+const activeAutomationProcesses = new Set();
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -276,6 +284,257 @@ function openExternalIfWeb(rawUrl) {
   } catch {
     // URL inválida: ignora.
   }
+}
+
+function appendLimitedOutput(current, chunk) {
+  if (current.length >= AUTOMATION_MAX_OUTPUT) return current;
+  const next = current + String(chunk);
+  if (next.length <= AUTOMATION_MAX_OUTPUT) return next;
+  return (
+    next.slice(0, AUTOMATION_MAX_OUTPUT) +
+    "\n[TaskHub] Saída truncada por limite de tamanho."
+  );
+}
+
+function validateAutomationRequest(request) {
+  if (!request || typeof request !== "object") {
+    return { error: "Solicitação de automação inválida." };
+  }
+
+  const filePath =
+    typeof request.filePath === "string" ? request.filePath.trim() : "";
+  if (!filePath) return { error: "Informe o caminho do script." };
+  if (filePath.length > 260) {
+    return { error: "O caminho do script é muito longo." };
+  }
+  if (filePath.includes("\0")) return { error: "Caminho inválido." };
+  if (!path.isAbsolute(filePath)) {
+    return { error: "Use um caminho absoluto (ex.: C:\\Scripts\\rotina.bat)." };
+  }
+  if (filePath.startsWith("\\\\") || filePath.startsWith("//")) {
+    return { error: "Caminhos de rede (UNC) não são permitidos." };
+  }
+  if (/[&|<>^%!"'`\r\n]/.test(filePath)) {
+    return { error: "O caminho contém caracteres não permitidos." };
+  }
+
+  const resolved = path.resolve(filePath);
+  const extension = path.extname(resolved).toLowerCase();
+  if (!AUTOMATION_EXTENSIONS.has(extension)) {
+    return { error: "No Windows, use scripts .bat, .cmd ou .ps1." };
+  }
+
+  let stat;
+  try {
+    stat = fs.statSync(resolved);
+  } catch {
+    return { error: "Script não encontrado no caminho informado." };
+  }
+  if (!stat.isFile()) {
+    return { error: "O caminho informado não aponta para um arquivo." };
+  }
+
+  const permissions = Array.isArray(request.permissions)
+    ? request.permissions
+    : [];
+  if (!permissions.includes("execute")) {
+    return { error: "A automação precisa da permissão execute." };
+  }
+
+  return {
+    resolved,
+    extension,
+    key: String(request.id || resolved),
+  };
+}
+
+function windowPathToCmdArg(filePath) {
+  return `"${filePath}"`;
+}
+
+function spawnAutomationProcess({ resolved, extension }) {
+  const cwd = path.dirname(resolved);
+
+  if (extension === ".ps1") {
+    return spawn(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", resolved],
+      { cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
+    );
+  }
+
+  const comspec = process.env.ComSpec || "cmd.exe";
+  const scriptArg = windowPathToCmdArg(resolved);
+  
+  // Use shell: true para suportar caminhos com espaço
+  return spawn(`${comspec} /c ${scriptArg}`, {
+    cwd,
+    shell: true,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+function killProcessTree(child) {
+  if (!child || child.killed) return;
+
+  if (process.platform === "win32" && child.pid) {
+    const killer = spawn(
+      "taskkill",
+      ["/pid", String(child.pid), "/T", "/F"],
+      { windowsHide: true, stdio: "ignore" },
+    );
+    killer.on("error", () => {
+      try {
+        child.kill();
+      } catch {
+        // processo já encerrado
+      }
+    });
+    return;
+  }
+
+  try {
+    child.kill("SIGTERM");
+  } catch {
+    // processo já encerrado
+  }
+}
+
+function runAutomationScript(request) {
+  return new Promise((resolve) => {
+    const validated = validateAutomationRequest(request);
+    const executedAt = new Date().toISOString();
+
+    if (validated.error) {
+      resolve({
+        ok: false,
+        exitCode: null,
+        output: "",
+        executedAt,
+        durationMs: 0,
+        error: validated.error,
+      });
+      return;
+    }
+
+    if (runningAutomationKeys.has(validated.key)) {
+      resolve({
+        ok: false,
+        exitCode: null,
+        output: "",
+        executedAt,
+        durationMs: 0,
+        error: "Esta automação já está em execução.",
+      });
+      return;
+    }
+
+    runningAutomationKeys.add(validated.key);
+
+    const startedAt = Date.now();
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    let timedOut = false;
+    let timer = null;
+    let child = null;
+
+    const finish = (code, error) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      runningAutomationKeys.delete(validated.key);
+      if (child) activeAutomationProcesses.delete(child);
+
+      const durationMs = Date.now() - startedAt;
+      const ok = !timedOut && !error && code === 0;
+      const parts = [];
+
+      if (stdout.trim()) parts.push(stdout.trimEnd());
+      if (stderr.trim()) parts.push(`[stderr]\n${stderr.trimEnd()}`);
+      if (timedOut) {
+        parts.push(
+          `[TaskHub] Tempo limite de ${Math.round(
+            AUTOMATION_TIMEOUT_MS / 1000,
+          )}s excedido. Processo encerrado.`,
+        );
+      }
+      if (error) parts.push(`[TaskHub] ${error}`);
+      if (parts.length === 0) {
+        parts.push(
+          `[TaskHub] Script finalizado com código ${code ?? "desconhecido"}.`,
+        );
+      }
+
+      resolve({
+        ok,
+        exitCode: typeof code === "number" ? code : null,
+        output: parts.join("\n"),
+        executedAt,
+        durationMs,
+        timedOut: timedOut || undefined,
+        error: error || (timedOut ? "Tempo limite excedido." : undefined),
+      });
+    };
+
+    try {
+      child = spawnAutomationProcess(validated);
+    } catch (error) {
+      runningAutomationKeys.delete(validated.key);
+      finish(null, error.message);
+      return;
+    }
+
+    activeAutomationProcesses.add(child);
+
+    child.stdout.on("data", (chunk) => {
+      stdout = appendLimitedOutput(stdout, chunk);
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr = appendLimitedOutput(stderr, chunk);
+    });
+    child.on("error", (error) => finish(null, error.message));
+    child.on("close", (code) => finish(code));
+
+    timer = setTimeout(() => {
+      timedOut = true;
+      killProcessTree(child);
+    }, AUTOMATION_TIMEOUT_MS);
+  });
+}
+
+function isTrustedRenderer(event) {
+  try {
+    const senderUrl = event.senderFrame?.url;
+    if (!senderUrl) return false;
+    const url = new URL(senderUrl);
+    if (url.protocol === `${APP_SCHEME}:` && url.host === APP_HOST) {
+      return true;
+    }
+    if (useDevServer) {
+      return url.origin === new URL(DEV_URL).origin;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function registerAutomationIpc() {
+  ipcMain.handle("taskhub:run-automation", (event, request) => {
+    if (!isTrustedRenderer(event)) {
+      return {
+        ok: false,
+        exitCode: null,
+        output: "",
+        executedAt: new Date().toISOString(),
+        durationMs: 0,
+        error: "Origem não autorizada.",
+      };
+    }
+    return runAutomationScript(request);
+  });
 }
 
 function createWindow() {
@@ -503,6 +762,74 @@ function runSmokeTest(window) {
                 errors.push("A sessão local não foi persistida.");
               }
 
+              const automationDir = path.join(
+                app.getPath("temp"),
+                "taskhub-smoke-automation",
+              );
+              fs.rmSync(automationDir, { recursive: true, force: true });
+              fs.mkdirSync(automationDir, { recursive: true });
+              const automationScript = path.join(
+                automationDir,
+                "smoke automation.bat",
+              );
+              const automationMarker = path.join(
+                automationDir,
+                "marker.txt",
+              );
+              fs.writeFileSync(
+                automationScript,
+                '@echo off\r\necho smoke-ok> "%~dp0marker.txt"\r\necho automacao executada\r\n',
+              );
+
+              const automationRun =
+                await window.webContents.executeJavaScript(
+                  `window.taskhubDesktop.runAutomation(${JSON.stringify({
+                    id: "smoke-automation",
+                    filePath: automationScript,
+                    permissions: ["execute"],
+                  })})`,
+                  true,
+                );
+              console.log("SMOKE_AUTOMATION:", JSON.stringify(automationRun));
+
+              if (!automationRun || automationRun.ok !== true) {
+                errors.push("A execução real do .bat falhou.");
+              }
+              if (
+                !fs.existsSync(automationMarker) ||
+                !fs
+                  .readFileSync(automationMarker, "utf8")
+                  .includes("smoke-ok")
+              ) {
+                errors.push("O .bat não criou o arquivo esperado.");
+              }
+
+              const invalidExtension =
+                await window.webContents.executeJavaScript(
+                  `window.taskhubDesktop.runAutomation(${JSON.stringify({
+                    id: "smoke-invalid",
+                    filePath: path.join(automationDir, "script.txt"),
+                    permissions: ["execute"],
+                  })})`,
+                  true,
+                );
+              if (!invalidExtension || invalidExtension.ok !== false) {
+                errors.push("Uma extensão inválida foi aceita.");
+              }
+
+              const missingPermission =
+                await window.webContents.executeJavaScript(
+                  `window.taskhubDesktop.runAutomation(${JSON.stringify({
+                    id: "smoke-no-permission",
+                    filePath: automationScript,
+                    permissions: [],
+                  })})`,
+                  true,
+                );
+              if (!missingPermission || missingPermission.ok !== false) {
+                errors.push("Uma automação sem permissão execute foi aceita.");
+              }
+
               if (!window.isVisible()) {
                 window.showInactive();
               }
@@ -576,11 +903,19 @@ if (!hasSingleInstanceLock) {
     session.defaultSession.setPermissionCheckHandler(() => false);
 
     registerAppProtocol();
+    registerAutomationIpc();
     createWindow();
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
+  });
+
+  app.on("before-quit", () => {
+    for (const child of activeAutomationProcesses) {
+      killProcessTree(child);
+    }
+    activeAutomationProcesses.clear();
   });
 
   app.on("window-all-closed", () => {

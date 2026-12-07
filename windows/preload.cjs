@@ -1,6 +1,16 @@
 "use strict";
 
-const { contextBridge } = require("electron");
+const { contextBridge, ipcRenderer } = require("electron");
+
+function normalizeAutomationRequest(request) {
+  return {
+    id: typeof request?.id === "string" ? request.id : "",
+    filePath: typeof request?.filePath === "string" ? request.filePath : "",
+    permissions: Array.isArray(request?.permissions)
+      ? request.permissions.filter((item) => typeof item === "string")
+      : [],
+  };
+}
 
 try {
   contextBridge.exposeInMainWorld(
@@ -9,6 +19,11 @@ try {
       isDesktop: true,
       platform: process.platform,
       electronVersion: process.versions.electron,
+      runAutomation: (request) =>
+        ipcRenderer.invoke(
+          "taskhub:run-automation",
+          normalizeAutomationRequest(request),
+        ),
     }),
   );
 } catch {

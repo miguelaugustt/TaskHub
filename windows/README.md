@@ -51,7 +51,19 @@ O teste usa um perfil temporário e valida:
 - contexto seguro e `crypto.subtle`;
 - `localStorage`;
 - cadastro local com PBKDF2;
-- sessão e dashboard.
+- sessão e dashboard;
+- execução real de `.bat`, inclusive com espaço no caminho;
+- recusa de extensão inválida e de automação sem permissão `execute`.
+
+## Automações
+
+- O app executa `.bat`, `.cmd` e `.ps1` cadastrados no TaskHub.
+- **Não há agente/serviço em segundo plano**: o script só roda com o TaskHub aberto.
+- Se o computador estiver desligado, suspenso ou o app fechado no horário, a execução é pulada (sem catch-up).
+- Execuções manuais e agendadas passam pelo processo principal do Electron via IPC.
+- O caminho precisa ser absoluto e local (sem UNC), ter extensão permitida e a automação precisa da permissão `execute`.
+- Timeout de 5 minutos; a saída do script aparece na tela de automações.
+- Duas instâncias abertas com a mesma conta podem executar o mesmo horário (não há coordenação entre PCs).
 
 ## Como o app carrega a interface
 
@@ -73,5 +85,5 @@ O teste usa um perfil temporário e valida:
 ## Limitações
 
 - Instalador sem assinatura digital (SmartScreen pode avisar).
-- Execução real de `.bat` ainda é simulada; depende do agente local (Fase 2).
+- Automações param quando o app é fechado; horários perdidos não são recuperados.
 - Atualização automática ainda não configurada.

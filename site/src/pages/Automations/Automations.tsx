@@ -69,9 +69,12 @@ const AutomationsPage: React.FC = () => {
 
   const [confirmExecuteTarget, setConfirmExecuteTarget] =
     React.useState<Automation | null>(null);
+  const [executing, setExecuting] = React.useState(false);
   const [executionOutput, setExecutionOutput] = React.useState<{
     name: string;
     output: string;
+    ok: boolean;
+    simulated: boolean;
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<Automation | null>(
     null,
@@ -155,24 +158,35 @@ const AutomationsPage: React.FC = () => {
     }
   };
 
-  const handleRunConfirmed = () => {
+  const handleRunConfirmed = async () => {
     if (!confirmExecuteTarget) return;
+    const target = confirmExecuteTarget;
+    setExecuting(true);
     try {
-      const result = executeAutomation(confirmExecuteTarget.id);
+      const result = await executeAutomation(target.id);
       setExecutionOutput({
-        name: confirmExecuteTarget.name,
+        name: target.name,
         output: result.output,
+        ok: result.ok,
+        simulated: result.simulated,
       });
-      showToast(
-        `Automação "${confirmExecuteTarget.name}" executada.`,
-        "success",
-      );
+      if (result.ok) {
+        showToast(
+          result.simulated
+            ? `"${target.name}": execução simulada no navegador.`
+            : `Automação "${target.name}" executada.`,
+          "success",
+        );
+      } else {
+        showToast(`Automação "${target.name}" falhou.`, "danger");
+      }
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Falha na execução.",
         "danger",
       );
     } finally {
+      setExecuting(false);
       setConfirmExecuteTarget(null);
     }
   };
@@ -204,8 +218,9 @@ const AutomationsPage: React.FC = () => {
         <div>
           <h1 className="page-title mb-1">Automações</h1>
           <p className="page-subtitle mb-0">
-            Gerencie scripts locais validados (.bat, .cmd, .ps1, .sh) com
-            controle de permissões
+            Gerencie scripts locais validados (.bat, .cmd, .ps1). No app
+            Windows, o script roda neste computador enquanto o TaskHub estiver
+            aberto.
           </p>
         </div>
         <Button variant="primary" onClick={openCreateModal}>
@@ -276,8 +291,8 @@ const AutomationsPage: React.FC = () => {
                 Nenhuma automação cadastrada
               </h5>
               <p className="empty-state-text mb-3">
-                Cadastre seu primeiro script para automatizar rotinas no
-                dispositivo principal.
+                Cadastre seu primeiro script para automatizar rotinas neste
+                computador.
               </p>
               <Button variant="primary" size="sm" onClick={openCreateModal}>
                 <FaPlus className="me-1" /> Nova automação
@@ -413,8 +428,8 @@ const AutomationsPage: React.FC = () => {
                 required
               />
               <Form.Text className="text-muted">
-                Extensões permitidas: .bat, .cmd, .ps1, .sh (sem caminhos UNC ou
-                travessia).
+                No app Windows: .bat, .cmd e .ps1. Sem caminhos de rede (UNC)
+                nem travessia de diretório.
               </Form.Text>
             </Form.Group>
 
@@ -452,7 +467,7 @@ const AutomationsPage: React.FC = () => {
             </Row>
 
             <Form.Group>
-              <Form.Label>Permissões do agente</Form.Label>
+              <Form.Label>Permissões da automação</Form.Label>
               <div className="d-flex flex-wrap gap-3">
                 {PERMISSION_OPTIONS.map((opt) => (
                   <Form.Check
@@ -498,6 +513,10 @@ const AutomationsPage: React.FC = () => {
             Deseja executar a automação{" "}
             <strong>{confirmExecuteTarget?.name}</strong>?
           </p>
+          <p className="text-muted small mb-2">
+            A execução acontece neste computador, somente enquanto o TaskHub
+            estiver aberto. No navegador, a execução é simulada.
+          </p>
           <div className="p-2 rounded border small">
             <div>
               <strong>Script:</strong>{" "}
@@ -513,16 +532,21 @@ const AutomationsPage: React.FC = () => {
           <Button
             variant="outline-secondary"
             onClick={() => setConfirmExecuteTarget(null)}
+            disabled={executing}
           >
             Cancelar
           </Button>
-          <Button variant="primary" onClick={handleRunConfirmed}>
-            Executar agora
+          <Button
+            variant="primary"
+            onClick={() => void handleRunConfirmed()}
+            disabled={executing}
+          >
+            {executing ? "Executando..." : "Executar agora"}
           </Button>
         </Modal.Footer>
       </Modal>
 
-      {/* Console simulado de saída */}
+      {/* Console de saída */}
       <Modal
         show={!!executionOutput}
         onHide={() => setExecutionOutput(null)}
@@ -536,6 +560,17 @@ const AutomationsPage: React.FC = () => {
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
+          {executionOutput?.simulated && (
+            <Alert variant="warning" className="py-2 small">
+              Execução simulada: para rodar o script de verdade, use o aplicativo
+              Windows com o TaskHub aberto.
+            </Alert>
+          )}
+          {executionOutput && !executionOutput.ok && (
+            <Alert variant="danger" className="py-2 small">
+              O script terminou com erro. Veja os detalhes abaixo.
+            </Alert>
+          )}
           <pre className="th-terminal-output mb-0">
             {executionOutput?.output}
           </pre>

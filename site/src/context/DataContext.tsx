@@ -16,6 +16,10 @@ import {
 } from "../utils/security";
 import { isSupabaseConfigured } from "../services/supabase";
 import { loadUserData, queueUserDataSave } from "../services/cloudStore";
+import {
+  isRealAutomationAvailable,
+  runAutomationOnDesktop,
+} from "../services/desktopBridge";
 
 interface PersistedUserData {
   tasks: Task[];
@@ -41,7 +45,12 @@ interface DataContextValue {
   updateAutomation: (id: string, updates: Partial<Automation>) => void;
   deleteAutomation: (id: string) => void;
   toggleAutomation: (id: string) => void;
-  executeAutomation: (id: string) => { output: string; executedAt: string };
+  executeAutomation: (id: string) => Promise<{
+    output: string;
+    executedAt: string;
+    ok: boolean;
+    simulated: boolean;
+  }>;
   addDevice: (device: Omit<Device, "id" | "lastConnected">) => Device;
   setMasterDevice: (id: string) => void;
   toggleDeviceConnection: (id: string) => void;
@@ -95,6 +104,40 @@ function isValidPersistedData(v: unknown): v is PersistedUserData {
     Array.isArray(obj.automations) &&
     Array.isArray(obj.devices)
   );
+}
+
+const AUTOMATION_RUN_GUARD_KEY = "taskhub_automation_runs_v1";
+const AUTOMATION_RUN_GUARD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function loadAutomationRunGuard(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(AUTOMATION_RUN_GUARD_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return {};
+    const now = Date.now();
+    const entries = Object.entries(parsed as Record<string, unknown>).filter(
+      ([, value]) =>
+        typeof value === "number" &&
+        Number.isFinite(value) &&
+        now - value < AUTOMATION_RUN_GUARD_TTL_MS,
+    );
+    return Object.fromEntries(entries) as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+function saveAutomationRunGuard(guard: Record<string, number>): void {
+  try {
+    const cutoff = Date.now() - AUTOMATION_RUN_GUARD_TTL_MS;
+    for (const key of Object.keys(guard)) {
+      if (guard[key] < cutoff) delete guard[key];
+    }
+    localStorage.setItem(AUTOMATION_RUN_GUARD_KEY, JSON.stringify(guard));
+  } catch {
+    // localStorage indisponível ou sem quota: o guard fica só em memória.
+  }
 }
 
 const DataContext = React.createContext<DataContextValue | undefined>(
@@ -372,7 +415,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const executeAutomation = React.useCallback(
-    (id: string): { output: string; executedAt: string } => {
+    async (
+      id: string,
+    ): Promise<{
+      output: string;
+      executedAt: string;
+      ok: boolean;
+      simulated: boolean;
+    }> => {
       const target = data.automations.find((a) => a.id === id);
       if (!target) {
         throw new Error("Automação não encontrada.");
@@ -385,21 +435,108 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
         throw new Error(check.error || "Caminho de script inválido.");
       }
 
+      if (isRealAutomationAvailable()) {
+        const result = await runAutomationOnDesktop({
+          id: target.id,
+          filePath: target.filePath,
+          permissions: target.permissions,
+        });
+
+        if (!result) {
+          throw new Error("Executor local indisponível.");
+        }
+
+        updateAndPersist((prev) => ({
+          ...prev,
+          automations: prev.automations.map((automation) =>
+            automation.id === id
+              ? {
+                  ...automation,
+                  lastRun: result.executedAt,
+                  status: result.ok ? "active" : "error",
+                }
+              : automation,
+          ),
+        }));
+
+        return {
+          output: result.output,
+          executedAt: result.executedAt,
+          ok: result.ok,
+          simulated: false,
+        };
+      }
+
       const executedAt = new Date().toISOString();
       updateAndPersist((prev) => ({
         ...prev,
-        automations: prev.automations.map((a) =>
-          a.id === id ? { ...a, lastRun: executedAt } : a,
+        automations: prev.automations.map((automation) =>
+          automation.id === id
+            ? { ...automation, lastRun: executedAt, status: "active" }
+            : automation,
         ),
       }));
 
       return {
         executedAt,
-        output: `[TaskHub Agent Sim] Validando permissões (${target.permissions.join(", ")})...\n[TaskHub Agent Sim] Executando ${target.filePath}\n[TaskHub Agent Sim] Processo finalizado com código de saída 0 em 412ms.`,
+        ok: true,
+        simulated: true,
+        output: [
+          "[TaskHub Web] Execução simulada.",
+          `[TaskHub Web] O script ${target.filePath} é executado de verdade apenas no aplicativo Windows, com o app aberto.`,
+          "[TaskHub Web] Nenhum processo foi iniciado neste navegador.",
+        ].join("\n"),
       };
     },
     [data.automations, updateAndPersist],
   );
+
+  // Agendador local: só roda no app Windows e somente com o app aberto.
+  // Se o computador estiver desligado ou o app fechado no horário, não há
+  // recuperação posterior (sem catch-up).
+  React.useEffect(() => {
+    if (!userId || !isRealAutomationAvailable()) return;
+
+    const runGuard = loadAutomationRunGuard();
+    let cancelled = false;
+
+    const tick = () => {
+      if (cancelled) return;
+
+      const now = new Date();
+      const pad = (value: number) => String(value).padStart(2, "0");
+      const timeLabel = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const dateLabel = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+        now.getDate(),
+      )}`;
+
+      for (const automation of data.automations) {
+        if (!automation.enabled) continue;
+        if (!automation.permissions.includes("execute")) continue;
+        if (automation.schedule?.dateTime !== timeLabel) continue;
+
+        const runKey = `${automation.id}:${dateLabel}:${timeLabel}`;
+        if (runGuard[runKey]) continue;
+
+        runGuard[runKey] = Date.now();
+        saveAutomationRunGuard(runGuard);
+
+        void executeAutomation(automation.id).catch((error) => {
+          console.error(
+            `[TaskHub] Falha ao executar a automação agendada "${automation.name}":`,
+            error,
+          );
+        });
+      }
+    };
+
+    tick();
+    const timer = window.setInterval(tick, 20000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [data.automations, executeAutomation, userId]);
 
   // Dispositivos
   const addDevice = React.useCallback(

@@ -87,7 +87,7 @@ const DevicesPage: React.FC = () => {
       name: cleanName,
       type: newDeviceMaster ? "master" : "secondary",
       connected: true,
-      agentVersion: "1.2.0",
+      agentVersion: "1.0.0",
       os: newDeviceOs,
       isActive: true,
     });
@@ -109,7 +109,8 @@ const DevicesPage: React.FC = () => {
         <div>
           <h1 className="page-title mb-1">Meus Dispositivos</h1>
           <p className="page-subtitle mb-0">
-            Gerencie dispositivos pareados e o agente principal de execução
+            Gerencie os dispositivos pareados e o computador principal de
+            execução
           </p>
         </div>
         <Button variant="primary" onClick={handleOpenPair}>
@@ -139,7 +140,7 @@ const DevicesPage: React.FC = () => {
                       <strong>{masterDevice.name}</strong> &bull;{" "}
                       {OS_META[masterDevice.os].label}
                       {masterDevice.agentVersion
-                        ? ` • Agente v${masterDevice.agentVersion}`
+                        ? ` • App v${masterDevice.agentVersion}`
                         : ""}
                     </>
                   ) : (
@@ -393,7 +394,7 @@ const DevicesPage: React.FC = () => {
                 <strong>Sistema:</strong> {OS_META[detailsDevice.os].label}
               </div>
               <div>
-                <strong>Versão do Agente:</strong>{" "}
+                <strong>Versão do app:</strong>{" "}
                 {detailsDevice.agentVersion || "N/A"}
               </div>
               <div>

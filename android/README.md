@@ -27,7 +27,7 @@ Reutilizar o mesmo site de `../site` com uma das opções:
 - fila offline com reenvio automático;
 - notificações push;
 - deep links para confirmação de e-mail;
-- execução de automações via agente Windows (não no telefone).
+- automações `.bat` executadas apenas no app Windows aberto (o Android não roda `.bat`).
 
 ## Estrutura sugerida
 
