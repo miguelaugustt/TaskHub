@@ -6,8 +6,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 3000,
-    open: true,
-    host: 'localhost',
+    strictPort: true,
+    open: process.env.TASKHUB_NO_OPEN !== '1',
+    host: '127.0.0.1',
   },
   resolve: {
     alias: {

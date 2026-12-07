@@ -1,93 +1,114 @@
-# TaskHub — Como Iniciar, Conectar ao Supabase e Publicar na Vercel
+# TaskHub — Guia rápido
 
-## 1. Rodar localmente
+O projeto agora tem três pastas de versões:
+
+- site/     -> site web/PWA (React + Vite)
+- windows/  -> aplicativo instalável para Windows (Electron)
+- android/  -> reservado para o futuro APK
+
+## 1. Rodar o site
 
 ```powershell
-# Abra o PowerShell ou CMD nesta pasta:
 cd "C:\Users\Pichau\Desktop\TaskHub"
-
-# Instale as dependências (apenas na primeira vez):
-npm install
-
-# Inicie o servidor de desenvolvimento:
+npm install --prefix site
 npm run dev
 ```
 
 Acesse: http://localhost:3000
 
-> O app inicia zerado: não há contas pré-cadastradas.
-> Clique em "Criar conta" para registrar seu usuário.
+O app inicia zerado: não há contas pré-cadastradas.
+Clique em "Criar conta" para registrar seu usuário.
 
-## 2. Build de produção
+## 2. Gerar o build do site
 
 ```powershell
 npm run build
-npm run preview
 ```
 
-## 3. Conectar ao Supabase (opcional)
+O resultado fica em `site/dist`.
+
+## 3. Aplicativo Windows
+
+Instalar as dependências (só na primeira vez):
+
+```powershell
+npm run windows:install
+```
+
+Abrir em modo desenvolvimento (site + janela do app):
+
+```powershell
+npm run windows:dev
+```
+
+Gerar o instalador:
+
+```powershell
+npm run windows:build
+```
+
+Instalador gerado em:
+
+```text
+windows\release\TaskHub-Setup-1.0.0.exe
+```
+
+Teste automatizado do aplicativo:
+
+```powershell
+npm run windows:smoke
+```
+
+O instalador não é assinado; o Windows SmartScreen pode avisar.
+Os dados do app ficam em %APPDATA%\TaskHub.
+
+## 4. Conectar ao Supabase (opcional)
 
 1. Crie um projeto em https://supabase.com
-2. Abra o SQL Editor e execute todo o arquivo `supabase/schema.sql`.
-   Ele cria as tabelas, as políticas de RLS, o trigger de novo usuário
-   e a função `delete_account()`.
-3. Em Project Settings -> API, copie:
-   - Project URL
-   - anon / publishable key
-4. Copie `.env.example` para `.env` e preencha:
+2. No SQL Editor, execute todo o arquivo `supabase/schema.sql`.
+3. Copie a Project URL e a chave anon/publishable.
+4. Crie o arquivo `site/.env`:
 
 ```env
 VITE_SUPABASE_URL="https://SEU-PROJETO.supabase.co"
 VITE_SUPABASE_ANON_KEY="SUA_CHAVE_ANON_PUBLISHABLE"
 ```
 
-5. Em Authentication -> URL Configuration, defina a Site URL
-   (`http://localhost:3000` em dev) e adicione as Redirect URLs
-   (`http://localhost:3000/**` e o domínio da Vercel).
-6. Reinicie o `npm run dev`.
+5. No Supabase, configure Authentication -> URL Configuration
+   (Site URL e Redirect URLs).
+6. Rode novamente `npm run build` e `npm run windows:build`.
 
-Sem essas variáveis o app continua funcionando no modo local (offline).
+Sem essas variáveis, o site e o app Windows funcionam em modo local.
 
-## 4. Publicar na Vercel
+## 5. Publicar o site na Vercel
 
-1. Envie o projeto para um repositório Git.
-2. Em https://vercel.com/new, importe o repositório.
-3. Configurações:
-   - Framework Preset: Vite
-   - Build Command: npm run build
-   - Output Directory: dist
-4. Em Environment Variables, cadastre `VITE_SUPABASE_URL` e
-   `VITE_SUPABASE_ANON_KEY` (Production, Preview e Development).
-5. Deploy.
+1. Envie o projeto para o GitHub.
+2. Importe o repositório em https://vercel.com/new.
+3. Mantenha a Root Directory vazia (raiz do repositório).
+   O `vercel.json` já usa:
+   - instalação: npm --prefix site ci
+   - build: npm --prefix site run build
+   - saída: site/dist
+4. Cadastre VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY.
+5. Faça o deploy e atualize as URLs no Supabase.
 
-O arquivo `vercel.json` já configura as rotas SPA (React Router),
-os headers de segurança (CSP, HSTS, X-Frame-Options, etc.)
-e o cache dos arquivos estáticos.
+## 6. Estrutura
 
-Depois do deploy, atualize a Site URL e as Redirect URLs no Supabase
-com o domínio da Vercel.
+- site/      -> interface React/Vite compartilhada
+- windows/   -> Electron, instalador NSIS e testes
+- android/   -> próxima fase (APK)
+- supabase/  -> schema.sql com tabelas, RLS e RPC
+- vercel.json -> deploy do site
 
-## 5. Estrutura
-
-- `src/pages/` - Páginas (Dashboard, Tarefas, Calendário, etc.)
-- `src/components/` - Componentes UI
-- `src/context/` - Auth, Data, Theme e Toast
-- `src/styles/` - Estilos (variáveis CSS)
-- `src/services/` - Sessão local, cliente Supabase e sincronização
-- `src/utils/` - Segurança (PBKDF2) e datas
-- `supabase/` - Schema do banco (tabelas, RLS, trigger, RPC)
-- `public/` - Ícones e manifest PWA
-- `vercel.json` - Rewrites e headers de segurança
-
-## 6. Segurança
+## 7. Segurança
 
 - Row Level Security em todas as tabelas do Supabase.
 - Senhas locais com PBKDF2-HMAC-SHA256 (600 mil iterações).
-- Bloqueio temporário após 5 tentativas de login.
-- Nunca versione o arquivo `.env` e nunca use a chave `service_role`
-  no front-end.
+- Bloqueio após 5 tentativas de login.
+- Electron com contextIsolation e sandbox (sem Node no renderer).
+- Nunca versione `site/.env` e nunca use `service_role` no cliente.
 
 ---
 
 TaskHub - Gerenciador Inteligente de Tarefas
-Versão 1.0.0 - Fase 1 Concluída
+Versão 1.0.0 - Site + Windows

@@ -1,0 +1,70 @@
+{
+  "name": "taskhub-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TaskHub para Windows",
+  "author": "Miguel Augusto",
+  "license": "UNLICENSED",
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "node scripts/dev.cjs",
+    "build:site": "npm --prefix ../site run build",
+    "start": "electron .",
+    "smoke": "npm run build:site && node scripts/smoke.cjs",
+    "pack": "npm run build:site && electron-builder --win dir",
+    "dist": "npm run build:site && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.miguelaugustt.taskhub",
+    "productName": "TaskHub",
+    "copyright": "Copyright © 2026 TaskHub",
+    "asar": true,
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "package.json",
+      "build/icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "../site/dist",
+        "to": "site",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "TaskHub",
+      "uninstallDisplayName": "TaskHub",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "artifactName": "TaskHub-Setup-${version}.${ext}"
+    }
+  }
+}

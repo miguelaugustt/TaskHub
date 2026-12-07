@@ -6,6 +6,11 @@ dist/
 dist-ssr/
 *.tsbuildinfo
 
+# Aplicativo Windows (artefatos gerados)
+release/
+smoke.png
+smoke-*.png
+
 # Variáveis de ambiente (nunca versionar)
 .env
 .env.*

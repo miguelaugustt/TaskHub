@@ -2,206 +2,227 @@
 
 > **TaskHub — Gerenciador Inteligente de Tarefas, Automações e Controle Remoto**
 
-Plataforma web responsiva (PWA) para organizar tarefas, gerenciar automações e acompanhar dispositivos. Funciona **100% offline** por padrão e pode ser conectada ao **Supabase** para autenticação e sincronização em nuvem. Pronta para deploy na **Vercel**.
+O projeto agora está organizado em **três versões**, compartilhando a mesma interface:
+
+| Versão | Pasta | Status |
+|--------|-------|--------|
+| Site (web/PWA) | `site/` | ✅ Pronto |
+| Aplicativo Windows | `windows/` | ✅ Instalador gerado |
+| Aplicativo Android (APK) | `android/` | 🚧 Reservado para a próxima fase |
+
+O código do site é compartilhado. O aplicativo Windows empacota o build do site com Electron; assim, não existem duas interfaces para manter.
 
 ---
 
-## ✨ Modos de funcionamento
+## 📁 Estrutura
 
-| Modo | Quando é usado | Onde os dados ficam |
-|------|----------------|---------------------|
-| **Local (padrão)** | `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` ausentes | `localStorage` do navegador |
-| **Nuvem (Supabase)** | As duas variáveis estão definidas | Tabelas Postgres com RLS + cache local |
-
-- O app **inicia zerado**: não há contas, tarefas ou dados de demonstração.
-- No modo local, crie sua conta em **Criar conta** (a senha é protegida com PBKDF2-HMAC-SHA256, 600 mil iterações).
-- No modo nuvem, o cadastro usa o Supabase Auth (com confirmação de e-mail, se habilitada no projeto).
-- Se o Supabase estiver configurado mas indisponível, o app continua funcionando com o cache local.
-
----
-
-## 🚀 Tecnologia
-
-- **React 18** + **TypeScript**
-- **Vite 8**
-- **Bootstrap 5** / React Bootstrap
-- **React Router 7**
-- **Supabase** (`@supabase/supabase-js`) — opcional
-- **date-fns** para datas
-
----
-
-## 📋 Funcionalidades
-
-- **Tarefas**: prioridades, categorias, prazos, lembretes, recorrência e status.
-- **Dashboard**: métricas e visão geral do dia.
-- **Calendário**: visualização mensal das tarefas.
-- **Automações**: cadastro de arquivos `.bat`, permissões e histórico de execução.
-- **Dispositivos**: cadastro e acompanhamento de dispositivos conectados.
-- **Configurações**: perfil, senha, preferências, exportação e exclusão de conta.
-- **PWA**: instalável, com manifest e ícones.
+```
+TaskHub/
+├── site/                    # Interface React + Vite (web/PWA)
+│   ├── src/
+│   ├── public/
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── .env.example
+├── windows/                 # Aplicativo desktop (Electron + NSIS)
+│   ├── main.cjs             # Janela, protocolo app:// e segurança
+│   ├── preload.cjs
+│   ├── scripts/
+│   │   ├── dev.cjs          # Sobe o site + Electron
+│   │   └── smoke.cjs        # Teste automatizado do app
+│   ├── build/               # Ícones .png/.ico
+│   ├── package.json
+│   └── release/             # Instalador gerado (ignorado no Git)
+├── android/                 # Reservado para o APK
+├── supabase/
+│   └── schema.sql           # Tabelas, RLS, trigger e RPC
+├── vercel.json              # Deploy do site
+├── package.json             # Atalhos para as duas versões
+└── README.md
+```
 
 ---
 
-## 🛠️ Instalação local
-
-### Requisitos
+## 🛠️ Requisitos
 
 - Node.js 18+ (recomendado 20+)
 - npm 9+
+- Windows 10/11 para gerar o instalador
+- Não é necessário Rust nem Visual Studio para a versão Windows (Electron).
+
+---
+
+## 🚀 Site (web)
 
 ```bash
-npm install
+# na raiz do projeto
+npm install --prefix site
 npm run dev
 ```
 
 Acesse: <http://localhost:3000>
 
-### Build de produção
+Build de produção:
 
 ```bash
-npm run build     # gera ./dist
-npm run preview   # testa o build localmente
+npm run build          # gera site/dist
+npm run preview        # testa o build
 ```
+
+### Deploy na Vercel
+
+O `vercel.json` na raiz já aponta para o site:
+
+- **Install Command**: `npm --prefix site ci`
+- **Build Command**: `npm --prefix site run build`
+- **Output Directory**: `site/dist`
+
+No painel da Vercel:
+
+1. Importe o repositório.
+2. Mantenha a **Root Directory** vazia (raiz do repositório).
+3. Cadastre as variáveis de ambiente:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+4. Faça o deploy.
+
+Se preferir, também é possível definir a Root Directory como `site` e usar as configurações padrão do Vite.
 
 ---
 
-## 🔐 Variáveis de ambiente
+## 🪟 Aplicativo Windows
 
-Copie `.env.example` para `.env` (ou `.env.local`):
+### Instalar dependências
+
+```bash
+npm install --prefix windows
+```
+
+### Desenvolvimento
+
+```bash
+npm run windows:dev
+```
+
+Esse comando inicia o site em `http://127.0.0.1:3000` e abre a janela do aplicativo.
+
+### Gerar o instalador
+
+```bash
+npm run windows:build
+```
+
+O instalador será criado em:
+
+```
+windows/release/TaskHub-Setup-1.0.0.exe
+```
+
+O `.exe` é um instalador NSIS com:
+
+- escolha da pasta de instalação;
+- atalho na área de trabalho e no menu Iniciar;
+- desinstalador;
+- dados preservados ao desinstalar.
+
+### Teste automatizado
+
+```bash
+npm run windows:smoke
+```
+
+O teste abre o app em um perfil temporário e verifica:
+
+- carregamento da interface;
+- contexto seguro e Web Crypto;
+- `localStorage`;
+- cadastro local com PBKDF2;
+- sessão persistida;
+- dashboard após o cadastro.
+
+### Observações do app Windows
+
+- Os dados ficam em `%APPDATA%\TaskHub`.
+- O instalador **não é assinado** nesta fase; o Windows SmartScreen pode exibir um aviso. Assinatura de código fica para uma etapa futura.
+- A janela roda com `contextIsolation`, `sandbox` e sem acesso ao Node no renderer.
+- Links externos abrem no navegador padrão.
+- O app carrega o build do site via protocolo interno `taskhub://`.
+- O ícone e o nome do aplicativo são configurados em `windows/build` e `windows/package.json`.
+
+---
+
+## 🗄️ Supabase (contas e sincronização)
+
+1. Crie um projeto em <https://supabase.com>.
+2. Abra **SQL Editor** e execute todo o `supabase/schema.sql`.
+3. Em **Project Settings → API**, copie:
+   - Project URL
+   - anon / publishable key
+4. Para o site e para o app Windows, crie `site/.env`:
 
 ```env
 VITE_SUPABASE_URL="https://SEU-PROJETO.supabase.co"
 VITE_SUPABASE_ANON_KEY="SUA_CHAVE_ANON_PUBLISHABLE"
 ```
 
-> A chave `anon`/`publishable` é pública por design. A segurança real vem das políticas de **Row Level Security (RLS)**. **Nunca** use a `service_role` no front-end.
+5. Em **Authentication → URL Configuration**, configure a Site URL e as Redirect URLs.
+6. Rebuild o site/Vercel e o instalador Windows depois de alterar o `.env`.
 
-Sem essas variáveis, o app roda em modo local/offline.
+> As variáveis `VITE_*` são embutidas no build. Para o app Windows, rode `npm run windows:build` novamente após mudar o `.env`.
 
-> Variáveis `VITE_*` são embutidas no build. Depois de alterá-las na Vercel, faça um novo deploy para aplicar.
+### Como funciona a conta
 
----
-
-## 🗄️ Configuração do Supabase (passo a passo)
-
-1. Crie um projeto em <https://supabase.com>.
-2. Abra **SQL Editor → New query**, cole todo o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e execute.
-   - O script cria as tabelas `profiles`, `tasks`, `automations`, `devices`, `user_preferences` e `sync_logs`.
-   - Habilita RLS com políticas `auth.uid() = user_id`.
-   - Cria o trigger que gera perfil + preferências no cadastro.
-   - Cria a RPC `delete_account()` (security definer) usada para excluir a própria conta.
-3. Em **Project Settings → API**, copie:
-   - **Project URL** → `VITE_SUPABASE_URL`
-   - **anon / publishable key** → `VITE_SUPABASE_ANON_KEY`
-4. Em **Authentication → URL Configuration**:
-   - **Site URL**: `http://localhost:3000` (dev) ou a URL da Vercel (produção).
-   - **Redirect URLs**: adicione `http://localhost:3000/**` e `https://SEU-DOMINIO.vercel.app/**`.
-5. (Opcional) Em **Authentication → Providers → Email**, ajuste a confirmação de e-mail.
-   - Com confirmação **ativada**, o cadastro exige clicar no link enviado antes do primeiro login.
-   - Com confirmação **desativada**, o login funciona imediatamente.
-6. Reinicie o `npm run dev` após criar/alterar o `.env`.
+- Sem Supabase: modo local, dados apenas no navegador/app daquele dispositivo.
+- Com Supabase: telefone e computador logados na **mesma conta** acessam os mesmos dados, com RLS por `user_id`.
+- A sincronização atual carrega/salva no Supabase ao abrir e ao alterar dados. Tempo real e fila offline estão no roadmap.
 
 ---
 
-## ▲ Deploy na Vercel
+## 📱 Android (próxima fase)
 
-### Opção A — Painel da Vercel
+A pasta `android/` está reservada. O plano é reutilizar o mesmo site com **Capacitor** (ou Tauri 2 mobile) para gerar o APK, mantendo:
 
-1. Envie o projeto para um repositório Git (GitHub/GitLab/Bitbucket).
-2. Em <https://vercel.com/new>, importe o repositório.
-3. A Vercel detecta o framework **Vite** automaticamente (ou use as configurações abaixo):
-   - **Framework Preset**: Vite
-   - **Build Command**: `npm run build`
-   - **Output Directory**: `dist`
-4. Em **Environment Variables**, adicione (para *Production*, *Preview* e *Development*):
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-   - (Opcional: deixe vazio para rodar em modo local.)
-5. Clique em **Deploy**.
+- a mesma conta Supabase;
+- modo offline com fila de sincronização;
+- notificações push;
+- deep links.
 
-O arquivo [`vercel.json`](vercel.json) já inclui:
-- **Rewrites SPA** (todas as rotas → `index.html`, para o React Router).
-- **Headers de segurança**: CSP, HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` e `Cross-Origin-Opener-Policy`.
-- **Cache imutável** para `/assets/*`.
-
-### Opção B — CLI
-
-```bash
-npm i -g vercel
-vercel          # preview
-vercel --prod   # produção
-```
-
-### Checklist pós-deploy
-
-- [ ] Variáveis de ambiente cadastradas na Vercel.
-- [ ] **Site URL** e **Redirect URLs** do Supabase atualizados com o domínio da Vercel.
-- [ ] `supabase/schema.sql` executado no projeto Supabase.
-- [ ] Cadastro/login testados no domínio publicado.
-- [ ] Nenhum arquivo `.env` versionado.
+Nada precisa ser duplicado no site para essa etapa.
 
 ---
 
-## 🛡️ Segurança
+## 🔐 Segurança
 
-- **RLS** em todas as tabelas: cada usuário acessa apenas as próprias linhas.
-- **Senhas locais** com PBKDF2-HMAC-SHA256 (600.000 iterações, salt aleatório) e comparação em tempo constante; hash legado SHA-256 é migrado automaticamente no login.
-- **Bloqueio temporário** após 5 tentativas de login inválidas (60 s).
-- **CSP** restritiva e demais headers aplicados via `vercel.json`.
-- **Sanitização** de textos, caminhos de arquivos e IDs.
-- **Sem `service_role`** no cliente; exclusão de conta feita via RPC segura.
-- `.env` fora do controle de versão (veja `.gitignore`).
-
-> Observação: automações que executam arquivos `.bat` dependem de um agente local. O navegador não executa comandos no sistema operacional por segurança.
+- RLS em todas as tabelas do Supabase.
+- Senhas locais com PBKDF2-HMAC-SHA256 (600 mil iterações).
+- Bloqueio temporário após 5 tentativas de login.
+- CSP restritiva no site (Vercel) e no app Windows.
+- `contextIsolation` + `sandbox` no Electron; sem `nodeIntegration`.
+- Nunca versione `site/.env` nem use `service_role` no cliente.
+- A chave `anon` é pública por design; a proteção real é o RLS.
 
 ---
 
-## 📁 Estrutura do Projeto
+## 🧭 Limitações atuais
 
-```
-taskhub/
-├── public/                     # Ícones, manifest PWA
-├── src/
-│   ├── main.tsx                # Ponto de entrada
-│   ├── App.tsx                 # Rotas
-│   ├── components/             # Layout, ErrorBoundary, TaskModal
-│   ├── context/                # Auth, Data, Theme, Toast
-│   ├── pages/                  # Login, Register, Dashboard, Tasks,
-│   │                           # Calendar, Automations, Devices, Settings
-│   ├── services/
-│   │   ├── api.ts              # Sessão/armazenamento local
-│   │   ├── supabase.ts         # Cliente Supabase (opcional)
-│   │   └── cloudStore.ts       # Sincronização com o Supabase
-│   ├── styles/                 # variables.css, main.css
-│   ├── types/                  # Tipos TypeScript
-│   └── utils/                  # security.ts, date.ts
-├── supabase/schema.sql         # Tabelas, RLS, trigger e RPC
-├── vercel.json                 # Rewrites + headers de segurança
-├── .env.example                # Modelo de variáveis de ambiente
-├── vite.config.ts
-├── tsconfig.json
-└── package.json
-```
+- Execução real de automações `.bat` ainda é simulada; depende do agente Windows (Fase 2).
+- Sincronização em tempo real e fila offline entre dispositivos ainda não implementadas.
+- Instalador Windows sem assinatura digital.
+- Versão Android ainda não iniciada.
 
 ---
 
-## 📦 Scripts
+## 📦 Scripts da raiz
 
 | Script | Descrição |
 |--------|-----------|
-| `npm run dev` | Servidor de desenvolvimento (porta 3000) |
-| `npm run build` | Build de produção em `dist/` |
-| `npm run preview` | Pré-visualiza o build |
-| `npm run lint` | Executa o ESLint |
-| `npm run format` | Formata com Prettier |
+| `npm run dev` | Site em desenvolvimento |
+| `npm run build` | Build do site |
+| `npm run lint` | ESLint do site |
+| `npm run windows:install` | Instala dependências do app Windows |
+| `npm run windows:dev` | Site + janela Electron |
+| `npm run windows:start` | Abre o app com o build atual |
+| `npm run windows:build` | Gera o instalador NSIS |
+| `npm run windows:smoke` | Teste automatizado do app Windows |
 
----
-
-## 🧭 Status
-
-- Fase 1 concluída (frontend completo, PWA, modo local).
-- Integração Supabase e deploy Vercel preparados.
-- Próximos passos: agente Windows local e servidor de comunicação para execução real de automações.
-
-Veja também [`PROJECT_STATUS.md`](PROJECT_STATUS.md) e [`LEIA-ME.txt`](LEIA-ME.txt).
+Veja também [`LEIA-ME.txt`](LEIA-ME.txt) e [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
