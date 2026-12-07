@@ -1,0 +1,185 @@
+import React from "react";
+import { Container } from "react-bootstrap";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import ErrorBoundary from "./components/Common/ErrorBoundary";
+import Navbar from "./components/Layout/Navbar";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { DataProvider } from "./context/DataContext";
+import { ThemeProvider } from "./context/ThemeContext";
+import { ToastProvider } from "./context/ToastContext";
+import AutomationsPage from "./pages/Automations/Automations";
+import LoginPage from "./pages/Auth/Login";
+import RegisterPage from "./pages/Auth/Register";
+import CalendarPage from "./pages/Calendar/Calendar";
+import DashboardPage from "./pages/Dashboard/Dashboard";
+import DevicesPage from "./pages/Devices/Devices";
+import SettingsPage from "./pages/Settings/Settings";
+import TasksPage from "./pages/Tasks/Tasks";
+
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="d-flex justify-content-center align-items-center py-5">
+        <div className="spinner spinner-lg" aria-label="Carregando" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  return <>{children}</>;
+};
+
+const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="d-flex justify-content-center align-items-center py-5">
+        <div className="spinner spinner-lg" aria-label="Carregando" />
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <>{children}</>;
+};
+
+function AppContent() {
+  const { isAuthenticated } = useAuth();
+
+  return (
+    <div className="th-app-shell d-flex flex-column min-vh-100">
+      <Navbar />
+      <main className="flex-grow-1 th-main">
+        <Container className="py-4">
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <LoginPage />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route
+              path="/register"
+              element={
+                <PublicOnlyRoute>
+                  <RegisterPage />
+                </PublicOnlyRoute>
+              }
+            />
+
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <DashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/tasks"
+              element={
+                <ProtectedRoute>
+                  <TasksPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/calendar"
+              element={
+                <ProtectedRoute>
+                  <CalendarPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/automations"
+              element={
+                <ProtectedRoute>
+                  <AutomationsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/devices"
+              element={
+                <ProtectedRoute>
+                  <DevicesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
+            <Route
+              path="*"
+              element={
+                <div className="empty-state py-5">
+                  <div className="empty-state-icon">🧭</div>
+                  <h2 className="empty-state-title">Página não encontrada</h2>
+                  <p className="empty-state-text mb-4">
+                    A página que você está procurando não existe ou foi movida.
+                  </p>
+                  <Link
+                    to={isAuthenticated ? "/dashboard" : "/login"}
+                    className="btn btn-primary"
+                  >
+                    {isAuthenticated ? "Voltar ao Dashboard" : "Ir para Login"}
+                  </Link>
+                </div>
+              }
+            />
+          </Routes>
+        </Container>
+      </main>
+
+      <footer className="th-footer text-center py-3 mt-auto">
+        <small className="text-muted">
+          &copy; {new Date().getFullYear()} TaskHub &bull; Gerenciador
+          Inteligente de Tarefas e Automações
+        </small>
+      </footer>
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <ErrorBoundary>
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <DataProvider>
+              <AppContent />
+            </DataProvider>
+          </AuthProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
+  );
+}
+
+export default App;
