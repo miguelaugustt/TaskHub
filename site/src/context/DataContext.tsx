@@ -19,6 +19,7 @@ import { loadUserData, queueUserDataSave } from "../services/cloudStore";
 import {
   isRealAutomationAvailable,
   runAutomationOnDesktop,
+  showDesktopNotification,
 } from "../services/desktopBridge";
 
 interface PersistedUserData {
@@ -491,6 +492,35 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     [data.automations, updateAndPersist],
   );
 
+  // Alarme de tarefas próximas: agenda notificação 5 minutos antes do horário
+  React.useEffect(() => {
+    if (!user || !data.preferences.notifications) return;
+
+    const now = Date.now();
+    const fiveMinutesMs = 5 * 60 * 1000;
+
+    const pendingTaskAlarms = data.tasks.filter((t) => {
+      if (t.status === "concluida" || t.status === "cancelada") return false;
+      if (!t.dueDate) return false;
+      const dueTime = new Date(t.dueDate).getTime();
+      const diff = dueTime - now;
+      return diff > 0 && diff <= fiveMinutesMs;
+    });
+
+    if (pendingTaskAlarms.length > 0) {
+      const alarmKey = "taskhub_task_alarms_shown";
+      const lastShown = parseInt(localStorage.getItem(alarmKey) || "0", 10);
+      if (now - lastShown > fiveMinutesMs) {
+        const alarmMessage =
+          pendingTaskAlarms.length === 1
+            ? `A tarefa "${pendingTaskAlarms[0].title}" vence em menos de 5 minutos!`
+            : `${pendingTaskAlarms.length} tarefas vencem em menos de 5 minutos.`;
+        showDesktopNotification("Aviso de Tarefas", alarmMessage);
+        localStorage.setItem(alarmKey, String(now));
+      }
+    }
+  }, [data.tasks, data.preferences.notifications, user]);
+
   // Agendador local: só roda no app Windows e somente com o app aberto.
   // Se o computador estiver desligado ou o app fechado no horário, não há
   // recuperação posterior (sem catch-up).
@@ -537,6 +567,25 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
       window.clearInterval(timer);
     };
   }, [data.automations, executeAutomation, userId]);
+
+  // Notificação de tarefas atrasadas ao iniciar o PC (quando o app abre)
+  React.useEffect(() => {
+    if (!user || !data.preferences.notifications) return;
+
+    const overdueTasks = data.tasks.filter(
+      (t) => t.status === "atrasada",
+    );
+
+    if (overdueTasks.length === 0) return;
+
+    const taskNames = overdueTasks.map((t) => t.title).join(", ");
+    const message =
+      overdueTasks.length === 1
+        ? `Tarefa "${taskNames}" está atrasada.`
+        : `${overdueTasks.length} tarefas estão atrasadas: ${taskNames}.`;
+
+    showDesktopNotification("Tarefas Atrasadas", message);
+  }, [data.tasks, data.preferences.notifications, user]);
 
   // Dispositivos
   const addDevice = React.useCallback(

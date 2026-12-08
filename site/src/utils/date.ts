@@ -36,7 +36,7 @@ export function toInputDateString(date: Date): string {
 export function isDateOverdue(dateStr?: string | null): boolean {
   const date = parseLocalDate(dateStr);
   if (!date) return false;
-  return isBefore(startOfDay(date), startOfDay(new Date()));
+  return date.getTime() < Date.now();
 }
 
 export function formatRelativeTime(dateStr?: string | null): string {

@@ -4,6 +4,7 @@ const {
   app,
   BrowserWindow,
   Menu,
+  Notification,
   ipcMain,
   protocol,
   screen,
@@ -259,6 +260,25 @@ function persistWindowState() {
     );
   } catch (error) {
     console.error("Não foi possível salvar o estado da janela:", error);
+  }
+}
+
+function showNotification(title, body) {
+  try {
+    if (!Notification.isSupported()) return;
+    const notification = new Notification({
+      title: title || "TaskHub",
+      body: body || "",
+    });
+    notification.on("click", () => {
+      if (mainWindow) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    });
+    notification.show();
+  } catch (err) {
+    console.error("Falha ao exibir notificação:", err);
   }
 }
 
@@ -519,6 +539,13 @@ function isTrustedRenderer(event) {
   } catch {
     return false;
   }
+}
+
+function registerNotificationIpc() {
+  ipcMain.handle("taskhub:show-notification", (event, { title, body }) => {
+    showNotification(title, body);
+    return { success: true };
+  });
 }
 
 function registerAutomationIpc() {
@@ -904,6 +931,7 @@ if (!hasSingleInstanceLock) {
 
     registerAppProtocol();
     registerAutomationIpc();
+    registerNotificationIpc();
     createWindow();
 
     app.on("activate", () => {

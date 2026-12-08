@@ -18,6 +18,7 @@ interface TaskHubDesktopBridge {
   isDesktop: true;
   platform: string;
   electronVersion: string;
+  showNotification: ({ title, body }: { title?: string; body?: string }) => Promise<{ success: boolean }>;
   runAutomation?: (
     request: DesktopAutomationRequest,
   ) => Promise<DesktopAutomationResult>;
@@ -36,6 +37,12 @@ export function getDesktopBridge(): TaskHubDesktopBridge | null {
 
 export function isRealAutomationAvailable(): boolean {
   return typeof getDesktopBridge()?.runAutomation === "function";
+}
+
+export function showDesktopNotification(title: string, body: string): Promise<{ success: boolean } | null> {
+  const bridge = getDesktopBridge();
+  if (!bridge?.showNotification) return null;
+  return bridge.showNotification({ title, body });
 }
 
 export async function runAutomationOnDesktop(

@@ -19,6 +19,8 @@ try {
       isDesktop: true,
       platform: process.platform,
       electronVersion: process.versions.electron,
+      showNotification: ({ title, body }) =>
+        ipcRenderer.invoke("taskhub:show-notification", { title, body }),
       runAutomation: (request) =>
         ipcRenderer.invoke(
           "taskhub:run-automation",
