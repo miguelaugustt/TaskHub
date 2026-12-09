@@ -15,6 +15,7 @@ import DashboardPage from "./pages/Dashboard/Dashboard";
 import DevicesPage from "./pages/Devices/Devices";
 import SettingsPage from "./pages/Settings/Settings";
 import TasksPage from "./pages/Tasks/Tasks";
+import { useNavigate } from "react-router-dom";
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -41,6 +42,7 @@ const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
 
   if (isLoading) {
     return (
@@ -50,18 +52,37 @@ const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({
     );
   }
 
-  if (isAuthenticated) {
+  // Não redirecionar automaticamente de /register - deixar o RegisterPage navegar
+  // Isso evita race condition onde o componente é desmontado antes de navegar
+  if (isAuthenticated && location.pathname !== "/register") {
     return <Navigate to="/dashboard" replace />;
   }
 
   return <>{children}</>;
 };
 
+function AuthSync() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  React.useEffect(() => {
+    // After initial loading, if user is authenticated and we're on a public route,
+    // navigate to dashboard
+    if (!isLoading && isAuthenticated && (location.pathname === "/login" || location.pathname === "/register" || location.pathname === "/")) {
+      navigate("/dashboard", { replace: true });
+    }
+  }, [isAuthenticated, isLoading, location.pathname, navigate]);
+
+  return null;
+}
+
 function AppContent() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
 
   return (
     <div className="th-app-shell d-flex flex-column min-vh-100">
+      <AuthSync />
       <Navbar />
       <main className="flex-grow-1 th-main">
         <Container className="py-4">
@@ -82,7 +103,6 @@ function AppContent() {
                 </PublicOnlyRoute>
               }
             />
-
             <Route
               path="/dashboard"
               element={

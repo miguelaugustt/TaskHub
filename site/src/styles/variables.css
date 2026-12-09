@@ -23,6 +23,10 @@
   --danger-light: #f87171;
   --danger-gradient: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
 
+  --info: #0ea5e9;
+  --info-dark: #0284c7;
+  --info-light: #bae6fd;
+
   /* Neutros */
   --white: #ffffff;
   --gray-50: #f8fafc;

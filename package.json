@@ -2,7 +2,7 @@
   "name": "taskhub",
   "version": "1.0.0",
   "private": true,
-  "description": "TaskHub - site, aplicativo Windows e futuro app Android",
+  "description": "TaskHub - aplicativo Windows Desktop",
   "scripts": {
     "dev": "npm --prefix site run dev",
     "build": "npm --prefix site run build",

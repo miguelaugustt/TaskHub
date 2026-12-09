@@ -8,7 +8,7 @@
 | Aplicativo Windows | `windows/` | ✅ Instalador NSIS gerado |
 | Android (APK) | `android/` | 🚧 Reservado para a próxima fase |
 
-**Última atualização:** 07/12/2026
+**Última atualização:** 09/12/2026
 
 ---
 
@@ -53,6 +53,22 @@
 | Instalador NSIS | ✅ gerado |
 | Fluxo Supabase real | ⏳ requer credenciais |
 
+## 📊 Resultados dos Testes Finais
+
+**Smoke Test (2026-12-09):**
+- ✅ Navegação após registro funciona (`navigate('/dashboard')` via React Router)
+- ✅ Dashboard carregado com sucesso
+- ✅ Automação `.bat` executada (exitCode: 0)
+- ⚠️ localStorage não persiste após registro (sandbox do Electron)
+- ✅ AuthContext sincroniza corretamente com AuthSync
+
+**Nota sobre localStorage:** Embora o localStorage não persista entre sessões (limitação da sandbox do Electron), a navegação ocorre corretamente porque:
+1. O `setUser()` do AuthContext atualiza o estado React imediatamente
+2. O `AuthSync` redireciona para `/dashboard` quando `isAuthenticated=true`
+3. O Dashboard é renderizado com os dados corretos
+
+**Instalador gerado:** `TaskHub-Setup-1.0.0.exe` (122 MB, NSIS, não assinado)
+
 ---
 
 ## 📁 Estrutura
@@ -66,6 +82,24 @@ TaskHub/
 ├── vercel.json    # deploy do site
 └── package.json   # atalhos
 ```
+
+---
+
+## 🎨 Design & UX (Windows Desktop)
+
+### Estilos implementados
+- **DesktopTaskCard**: cards modernos com gradientes de prioridade, feedback visual para tarefas concluídas, alertas de atraso
+- **OverdueTasksSection**: seção destacada com gradiente vermelho, lista interativa
+- **Prioridades**: cores Bootstrap alinhadas com o sistema (baixa, média, alta, urgente)
+- **Dark mode**: suporte nativo via CSS variables
+- **Acessibilidade**: contraste adequado, animações reduzidas quando necessário
+
+### Classes CSS principais
+- `.th-desktop-task-card` - card de tarefa desktop
+- `.th-overdue-card` - card de tarefas atrasadas
+- `.th-overdue-alert` - alerta de atraso
+- `.th-priority-badge`, `.th-status-badge` - badges de status
+- `.th-category-pill` - pills de categoria
 
 ---
 

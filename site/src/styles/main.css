@@ -150,7 +150,7 @@ body {
   height: 1.65rem;
   border-radius: 50%;
   background: var(--primary-gradient);
-  color: #ffffff;
+  color: var(--white);
   font-size: 0.72rem;
   font-weight: 700;
   display: inline-flex;
@@ -472,6 +472,202 @@ body {
   color: var(--text-secondary);
 }
 
+/* ============================================
+   PRIORITY & STATUS BADGE ENHANCEMENTS
+   ============================================ */
+
+/* Priority Badge - Windows Desktop Style */
+.th-priority-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.th-priority-badge.p-high {
+  background: var(--danger-light);
+  border-color: var(--danger);
+  color: var(--danger-dark);
+}
+
+.th-priority-badge.p-medium {
+  background: var(--warning-light);
+  border-color: var(--warning);
+  color: var(--warning-dark);
+}
+
+.th-priority-badge.p-low {
+  background: var(--success-light);
+  border-color: var(--success);
+  color: var(--success-dark);
+}
+
+.th-priority-badge:hover {
+  transform: scale(1.05);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+/* Status Badge - Windows Desktop Style */
+.th-status-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.2rem 0.5rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.th-status-badge.st Pendente {
+  background: var(--gray-100);
+  border-color: var(--gray-300);
+  color: var(--gray-700);
+}
+
+.th-status-badge.st-concluida {
+  background: var(--success-light);
+  border-color: var(--success);
+  color: var(--success-dark);
+}
+
+.th-status-badge.st-em_andamento {
+  background: var(--primary-light);
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+.th-status-badge:hover {
+  transform: scale(1.05);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+/* Overdue Alert Badge - Windows Desktop Style */
+.th-overdue-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.75rem;
+  background: var(--danger-light);
+  border: 1px solid var(--danger);
+  border-radius: var(--border-radius-md);
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--danger-dark);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.th-overdue-alert:hover {
+  background: var(--danger);
+  color: var(--white);
+}
+
+/* Category Pill - Windows Desktop Style */
+.th-category-pill {
+  display: inline-block;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  transition: all var(--transition-fast);
+}
+
+.th-category-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* Task Title */
+.th-task-title {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+/* Task Description */
+.th-task-description {
+  line-height: 1.4;
+}
+
+/* Transition classes */
+.transition-shadow {
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.hover-shadow:hover {
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* ============================================
+   WINDOWS DESKTOP SPECIFIC STYLES
+   ============================================ */
+
+/* Overdue Tasks Card - Modern styling */
+.th-overdue-card {
+  border-left: 4px solid var(--danger) !important;
+  border-radius: var(--border-radius-xl);
+  box-shadow: var(--shadow-lg);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.th-overdue-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-xl);
+}
+
+.th-overdue-header {
+  background: linear-gradient(135deg, var(--danger) 0%, var(--danger-dark) 100%);
+  color: var(--white);
+  padding: 1rem 1.25rem;
+  border-radius: var(--border-radius-xl) var(--border-radius-xl) 0 0;
+  border-bottom: 1px solid var(--danger);
+}
+
+.th-overdue-item {
+  background: var(--danger-light);
+  border-bottom: 1px solid var(--danger);
+  transition: background-color var(--transition-fast);
+  border-left: 3px solid var(--danger);
+  color: var(--danger-dark);
+}
+
+.th-overdue-item:last-child {
+  border-bottom: none;
+}
+
+.th-overdue-item:hover {
+  background: var(--danger);
+  border-left-color: var(--danger-dark);
+  color: var(--white);
+}
+
+/* Task Card Windows Style */
+.th-desktop-task-card {
+  transition: all 0.2s ease-in-out;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  border: 1px solid var(--border);
+}
+
+.th-desktop-task-card:hover {
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  transform: translateY(-1px);
+}
+
+.th-desktop-task-card.opacity-75 {
+  opacity: 0.75;
+}
+
+.border-ltr-danger {
+  border-left-color: var(--danger) !important;
+}
+
 .th-code-chip {
   font-family: var(--font-family-monospace);
   font-size: 0.8rem;
@@ -482,14 +678,15 @@ body {
   color: var(--primary);
 }
 
+/* Terminal Output - for automation output */
 .th-terminal-output {
   font-family: var(--font-family-monospace);
   font-size: 0.82rem;
-  background: #0b1120;
-  color: #34d399;
+  background: var(--surface-elevated);
+  color: var(--text-primary);
   padding: 1rem;
   border-radius: var(--border-radius-md);
-  border: 1px solid #1e293b;
+  border: 1px solid var(--border);
   overflow-x: auto;
   white-space: pre-wrap;
 }
@@ -592,7 +789,7 @@ body {
 
 .th-calendar-cell.is-today .th-calendar-day-num {
   background: var(--primary-gradient);
-  color: #ffffff;
+  color: var(--white);
   border-radius: 50%;
   width: 1.65rem;
   height: 1.65rem;
@@ -640,7 +837,7 @@ body {
 }
 
 .th-calendar-event.priority-media {
-  border-left-color: #0ea5e9;
+  border-left-color: var(--info);
 }
 
 .th-calendar-event.is-done {
@@ -848,4 +1045,15 @@ body {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Overdue table row - consistent styling */
+.th-table-overdue {
+  background: var(--danger-light) !important;
+  border-left: 4px solid var(--danger) !important;
+}
+
+.th-table-overdue td {
+  color: var(--danger-dark) !important;
+  font-weight: 500;
 }

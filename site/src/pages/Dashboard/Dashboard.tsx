@@ -32,6 +32,7 @@ import {
   toInputDateString,
 } from "../../utils/date";
 import TaskModal from "../../components/Tasks/TaskModal";
+import OverdueTasksSection from "../../components/Tasks/OverdueTasksSection";
 
 const STATUS_META: Record<Task["status"], { bg: string; label: string }> = {
   pendente: { bg: "secondary", label: "Pendente" },
@@ -106,7 +107,7 @@ const DashboardPage: React.FC = () => {
           <div className="stat-card h-100">
             <div className="stat-card-header">
               <div>
-                <div className="stat-card-title">Total de tarefas</div>
+                <div className="stat-card-title">TOTAL DE TAREFAS</div>
                 <div className="stat-card-value">{tasks.length}</div>
               </div>
               <div className="stat-card-icon primary">
@@ -180,11 +181,22 @@ const DashboardPage: React.FC = () => {
             <small className="text-muted">
               {overdueTasks.length === 0
                 ? "Tudo em dia!"
-                : "Requer atenção imediata"}
+                : `⚠ ${overdueTasks.length} precisa de atenção`}
             </small>
           </div>
         </Col>
       </Row>
+
+      {/* Tarefas Atrasadas em Destaque */}
+      {overdueTasks.length > 0 && (
+        <OverdueTasksSection
+          tasks={tasks}
+          onComplete={toggleTaskStatus}
+          onEdit={(id) => console.log('Editar tarefa:', id)}
+          onDelete={(id) => console.log('Excluir tarefa:', id)}
+          onReschedule={(id) => console.log('Reagendar tarefa:', id)}
+        />
+      )}
 
       {/* Tarefas de Hoje + Acesso Rápido */}
       <Row className="g-4 mb-4">
@@ -227,20 +239,32 @@ const DashboardPage: React.FC = () => {
                   <tbody>
                     {todayTasks.slice(0, 6).map((task) => {
                       const done = task.status === "concluida";
+                      const isOverdueTask = task.status === "atrasada";
                       return (
-                        <tr key={task.id}>
+                        <tr
+                          key={task.id}
+                          className={isOverdueTask ? "th-table-overdue" : ""}
+                        >
                           <td>
                             <Button
                               size="sm"
-                              variant={done ? "success" : "outline-secondary"}
+                              variant={
+                                done || isOverdueTask ? "success" : "outline-secondary"
+                              }
                               className="th-check-btn"
                               onClick={() => toggleTaskStatus(task.id)}
                               aria-label={
-                                done ? "Reabrir tarefa" : "Concluir tarefa"
+                                done
+                                  ? "Reabrir tarefa"
+                                  : isOverdueTask
+                                  ? "Concluir tarefa atrasada"
+                                  : "Concluir tarefa"
                               }
                               title={
                                 done
                                   ? "Reabrir tarefa"
+                                  : isOverdueTask
+                                  ? "Concluir tarefa atrasada"
                                   : "Marcar como concluída"
                               }
                             >
@@ -252,6 +276,8 @@ const DashboardPage: React.FC = () => {
                               className={
                                 done
                                   ? "text-decoration-line-through text-muted"
+                                  : isOverdueTask
+                                  ? "fw-medium text-danger"
                                   : "fw-medium"
                               }
                             >
@@ -368,7 +394,15 @@ const DashboardPage: React.FC = () => {
                   <span className="th-week-day-num">
                     {format(day, "dd/MM")}
                   </span>
-                  <Badge bg={dayTasks.length > 0 ? "primary" : "secondary"}>
+                  <Badge
+                    bg={
+                      dayTasks.length > 0
+                        ? dayTasks.some((t) => t.status === "atrasada")
+                          ? "danger"
+                          : "primary"
+                        : "secondary"
+                    }
+                  >
                     {dayTasks.length}{" "}
                     {dayTasks.length === 1 ? "tarefa" : "tarefas"}
                   </Badge>

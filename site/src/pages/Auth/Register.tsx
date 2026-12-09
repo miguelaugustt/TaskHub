@@ -11,11 +11,11 @@ import {
   Row,
 } from "react-bootstrap";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { useTheme } from "../../context/ThemeContext";
-import { evaluatePasswordStrength } from "../../utils/security";
+import { evaluatePasswordStrength, safeInternalPath } from "../../utils/security";
 
 const RegisterPage: React.FC = () => {
   const [name, setName] = React.useState("");
@@ -28,9 +28,16 @@ const RegisterPage: React.FC = () => {
   const [error, setError] = React.useState<string | null>(null);
 
   const navigate = useNavigate();
-  const { register } = useAuth();
+  const location = useLocation();
+  const { register, isAuthenticated, isLoading } = useAuth();
   const { showToast } = useToast();
   const { isDark, toggleTheme } = useTheme();
+
+  // Redirecionar para dashboard após registro (mesma lógica do Login)
+  const redirectTarget = safeInternalPath(
+    (location.state as { from?: { pathname?: string } } | null)?.from?.pathname,
+    "/dashboard",
+  );
 
   const strength = React.useMemo(
     () => evaluatePasswordStrength(password),
@@ -59,6 +66,7 @@ const RegisterPage: React.FC = () => {
         return;
       }
       showToast("Conta criada com sucesso!", "success", "Bem-vindo ao TaskHub");
+      // Navegar direto para o dashboard - o AuthSync vai sincronizar
       navigate("/dashboard", { replace: true });
     } catch (err) {
       setError(

@@ -2,15 +2,7 @@
 
 > **TaskHub — Gerenciador Inteligente de Tarefas, Automações e Controle Remoto**
 
-O projeto agora está organizado em **três versões**, compartilhando a mesma interface:
-
-| Versão | Pasta | Status |
-|--------|-------|--------|
-| Site (web/PWA) | `site/` | ✅ Pronto |
-| Aplicativo Windows | `windows/` | ✅ Instalador gerado |
-| Aplicativo Android (APK) | `android/` | 🚧 Reservado para a próxima fase |
-
-O código do site é compartilhado. O aplicativo Windows empacota o build do site com Electron; assim, não existem duas interfaces para manter.
+O projeto está organizado especificamente para **Windows Desktop**, utilizando Electron empacotado com o build do aplicativo.
 
 ---
 
@@ -18,26 +10,18 @@ O código do site é compartilhado. O aplicativo Windows empacota o build do sit
 
 ```
 TaskHub/
-├── site/                    # Interface React + Vite (web/PWA)
-│   ├── src/
-│   ├── public/
-│   ├── package.json
-│   ├── vite.config.ts
-│   └── .env.example
 ├── windows/                 # Aplicativo desktop (Electron + NSIS)
 │   ├── main.cjs             # Janela, protocolo app:// e segurança
 │   ├── preload.cjs
 │   ├── scripts/
 │   │   ├── dev.cjs          # Sobe o site + Electron
-│   │   └── smoke.cjs        # Teste automatizado do app
+│   │   └── smoke.cjs        # Teste automatizado
 │   ├── build/               # Ícones .png/.ico
 │   ├── package.json
-│   └── release/             # Instalador gerado (ignorado no Git)
-├── android/                 # Reservado para o APK
+│   └── release/             # Instalador gerado
 ├── supabase/
 │   └── schema.sql           # Tabelas, RLS, trigger e RPC
-├── vercel.json              # Deploy do site
-├── package.json             # Atalhos para as duas versões
+├── package.json             # Scripts principais
 └── README.md
 ```
 
@@ -48,45 +32,6 @@ TaskHub/
 - Node.js 18+ (recomendado 20+)
 - npm 9+
 - Windows 10/11 para gerar o instalador
-- Não é necessário Rust nem Visual Studio para a versão Windows (Electron).
-
----
-
-## 🚀 Site (web)
-
-```bash
-# na raiz do projeto
-npm install --prefix site
-npm run dev
-```
-
-Acesse: <http://localhost:3000>
-
-Build de produção:
-
-```bash
-npm run build          # gera site/dist
-npm run preview        # testa o build
-```
-
-### Deploy na Vercel
-
-O `vercel.json` na raiz já aponta para o site:
-
-- **Install Command**: `npm --prefix site ci`
-- **Build Command**: `npm --prefix site run build`
-- **Output Directory**: `site/dist`
-
-No painel da Vercel:
-
-1. Importe o repositório.
-2. Mantenha a **Root Directory** vazia (raiz do repositório).
-3. Cadastre as variáveis de ambiente:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-4. Faça o deploy.
-
-Se preferir, também é possível definir a Root Directory como `site` e usar as configurações padrão do Vite.
 
 ---
 
@@ -169,36 +114,16 @@ O teste abre o app em um perfil temporário e verifica:
 3. Em **Project Settings → API**, copie:
    - Project URL
    - anon / publishable key
-4. Para o site e para o app Windows, crie `site/.env`:
+4. Crie `windows/.env`:
 
 ```env
 VITE_SUPABASE_URL="https://SEU-PROJETO.supabase.co"
 VITE_SUPABASE_ANON_KEY="SUA_CHAVE_ANON_PUBLISHABLE"
 ```
 
-5. Em **Authentication → URL Configuration**, configure a Site URL e as Redirect URLs.
-6. Rebuild o site/Vercel e o instalador Windows depois de alterar o `.env`.
-
 > As variáveis `VITE_*` são embutidas no build. Para o app Windows, rode `npm run windows:build` novamente após mudar o `.env`.
 
-### Como funciona a conta
-
-- Sem Supabase: modo local, dados apenas no navegador/app daquele dispositivo.
-- Com Supabase: telefone e computador logados na **mesma conta** acessam os mesmos dados, com RLS por `user_id`.
-- A sincronização atual carrega/salva no Supabase ao abrir e ao alterar dados. Tempo real e fila offline estão no roadmap.
-
----
-
-## 📱 Android (próxima fase)
-
-A pasta `android/` está reservada. O plano é reutilizar o mesmo site com **Capacitor** (ou Tauri 2 mobile) para gerar o APK, mantendo:
-
-- a mesma conta Supabase;
-- modo offline com fila de sincronização;
-- notificações push;
-- deep links.
-
-Nada precisa ser duplicado no site para essa etapa.
+5. Em **Authentication → URL Configuration**, configure as URLs
 
 ---
 
@@ -210,17 +135,19 @@ Nada precisa ser duplicado no site para essa etapa.
 - CSP restritiva no site (Vercel) e no app Windows.
 - `contextIsolation` + `sandbox` no Electron; sem `nodeIntegration`.
 - Execução de scripts restrita a `.bat`, `.cmd` e `.ps1`, com caminho absoluto validado, permissão `execute`, saída limitada e timeout de 5 minutos.
-- Nunca versione `site/.env` nem use `service_role` no cliente.
+- Nunca versionize `windows/.env` nem use `service_role` no cliente.
 - A chave `anon` é pública por design; a proteção real é o RLS.
 
 ---
 
-## 🧭 Limitações atuais
+## 🌐 Sobre o site web
 
-- Automações não rodam com o app fechado ou o computador desligado, e horários perdidos não são recuperados.
-- Sincronização em tempo real e fila offline entre dispositivos ainda não implementadas.
-- Instalador Windows sem assinatura digital.
-- Versão Android ainda não iniciada.
+O diretório `site/` contém apenas o código fonte da interface. Não será mais feito deploy na Vercel - ele serve exclusivamente como fonte para o build do aplicativo Windows via Electron.
+
+Para desenvolvimento:
+```bash
+npm run windows:dev    # Inicia o site em http://127.0.0.1:3000 com Electron
+```
 
 ---
 
@@ -228,13 +155,8 @@ Nada precisa ser duplicado no site para essa etapa.
 
 | Script | Descrição |
 |--------|-----------|
-| `npm run dev` | Site em desenvolvimento |
-| `npm run build` | Build do site |
-| `npm run lint` | ESLint do site |
 | `npm run windows:install` | Instala dependências do app Windows |
-| `npm run windows:dev` | Site + janela Electron |
+| `npm run windows:dev` | Inicia o site + janela Electron |
 | `npm run windows:start` | Abre o app com o build atual |
 | `npm run windows:build` | Gera o instalador NSIS |
-| `npm run windows:smoke` | Teste automatizado do app Windows |
-
-Veja também [`LEIA-ME.txt`](LEIA-ME.txt) e [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
+| `npm run windows:smoke` | Teste automatizado |

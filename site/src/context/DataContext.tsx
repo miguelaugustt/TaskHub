@@ -8,7 +8,7 @@ import type {
   UserPreferences,
 } from "../types";
 import { useAuth } from "./AuthContext";
-import { isDateOverdue } from "../utils/date";
+import { isTaskOverdue } from "../utils/date";
 import {
   generateId,
   safeJsonParse,
@@ -89,7 +89,7 @@ function normalizeTaskOverdueStatus(tasks: Task[]): Task[] {
       task.status !== "concluida" &&
       task.status !== "cancelada" &&
       task.dueDate &&
-      isDateOverdue(task.dueDate)
+      isTaskOverdue(task.dueDate, task.dueTime)
     ) {
       return { ...task, status: "atrasada" };
     }
@@ -251,7 +251,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
         computedStatus !== "concluida" &&
         computedStatus !== "cancelada" &&
         taskInput.dueDate &&
-        isDateOverdue(taskInput.dueDate)
+        isTaskOverdue(taskInput.dueDate, taskInput.dueTime)
       ) {
         computedStatus = "atrasada";
       }
@@ -310,13 +310,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
         ...prev,
         tasks: prev.tasks.map((t) => {
           if (t.id !== id) return t;
-          const nextDone = t.status !== "concluida";
-          const fallbackStatus: TaskStatus =
-            t.dueDate && isDateOverdue(t.dueDate) ? "atrasada" : "pendente";
           return {
             ...t,
-            status: nextDone ? "concluida" : fallbackStatus,
-            completedAt: nextDone ? new Date().toISOString() : undefined,
+            status: t.status === "concluida"
+              ? (t.dueDate && isTaskOverdue(t.dueDate, t.dueTime) ? "atrasada" : "pendente")
+              : "concluida",
+            completedAt: t.status === "concluida" ? new Date().toISOString() : undefined,
           };
         }),
       }));
@@ -502,8 +501,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     const pendingTaskAlarms = data.tasks.filter((t) => {
       if (t.status === "concluida" || t.status === "cancelada") return false;
       if (!t.dueDate) return false;
-      const dueTime = new Date(t.dueDate).getTime();
-      const diff = dueTime - now;
+      const dueDateTime = t.dueTime
+        ? new Date(`${t.dueDate}T${t.dueTime}`).getTime()
+        : new Date(t.dueDate).getTime();
+      const diff = dueDateTime - now;
       return diff > 0 && diff <= fiveMinutesMs;
     });
 

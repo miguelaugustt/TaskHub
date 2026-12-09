@@ -1,4 +1,4 @@
-import { format, isValid, isBefore, startOfDay } from "date-fns";
+import { format, isValid } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 /**
@@ -36,6 +36,33 @@ export function toInputDateString(date: Date): string {
 export function isDateOverdue(dateStr?: string | null): boolean {
   const date = parseLocalDate(dateStr);
   if (!date) return false;
+  return date.getTime() < Date.now();
+}
+
+/**
+ * Verifica se uma tarefa está atrasada considerando data e hora de vencimento.
+ * Par a tarefa sem dueTime, usa apenas a data (meia-noite).
+ */
+export function isTaskOverdue(
+  dateStr?: string | null,
+  timeStr?: string | null,
+): boolean {
+  const date = parseLocalDate(dateStr);
+  if (!date) return false;
+
+  // Se tem hora de vencimento, combina data e hora
+  if (timeStr) {
+    const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(timeStr.trim());
+    if (timeMatch) {
+      const hours = Number(timeMatch[1]);
+      const minutes = Number(timeMatch[2]);
+      if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
+        date.setHours(hours, minutes, 0, 0);
+      }
+    }
+  }
+  // Se não tem dueTime, o parseLocalDate já definiu para meia-noite
+
   return date.getTime() < Date.now();
 }
 
