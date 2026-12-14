@@ -1,6 +1,6 @@
 /* TaskHub — Layout Base "Caderno Vivo" */
 
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,SOFT,wght@9..144,100,500..700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap");
+@import "./fonts.css";
 
 * {
   box-sizing: border-box;

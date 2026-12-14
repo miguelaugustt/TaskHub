@@ -16,6 +16,11 @@ smoke-*.png
 .env.*
 !.env.example
 
+# Assinatura Android (nunca versionar chaves)
+android/keystore.properties
+*.jks
+*.keystore
+
 # Vercel
 .vercel
 

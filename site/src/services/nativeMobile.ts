@@ -11,6 +11,8 @@ import type { Task } from "../types";
 const STATUS_BG_LIGHT = "#FAF7F2";
 const STATUS_BG_DARK = "#161412";
 const NOTIFICATION_CHANNEL_ID = "taskhub-reminders";
+/** Mesmo aviso antecipado do app web/Windows: 5 minutos antes do vencimento. */
+const REMINDER_LEAD_MS = 5 * 60 * 1000;
 
 export function isNativeMobile(): boolean {
   return typeof window !== "undefined" && Capacitor.isNativePlatform();
@@ -106,6 +108,7 @@ export async function notifyNative(
           channelId: NOTIFICATION_CHANNEL_ID,
           smallIcon: "ic_stat_taskhub",
           iconColor: "#235347",
+          isExactNotification: false,
           schedule: { at: new Date(Date.now() + 300) },
         },
       ],
@@ -125,7 +128,23 @@ function taskNotificationId(id: string): number {
 }
 
 /**
+ * Verifica se o sistema permite alarmes exatos (Android 12+ exige permissão
+ * especial). Não abre a tela de configurações: se negada, o lembrete é
+ * agendado como inexato, sem interromper o usuário.
+ */
+async function exactAlarmsAllowed(): Promise<boolean> {
+  try {
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const status = await LocalNotifications.checkExactNotificationSetting();
+    return status.exact_alarm === "granted";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Reagenda lembretes para tarefas com vencimento futuro (30 dias).
+ * Cada lembrete dispara 5 minutos antes do horário, igual ao app web/Windows.
  * Cancela os lembretes anteriores para evitar duplicidade.
  */
 export async function scheduleTaskReminders(tasks: Task[]): Promise<void> {
@@ -146,14 +165,15 @@ export async function scheduleTaskReminders(tasks: Task[]): Promise<void> {
 
     const now = Date.now();
     const horizon = now + 30 * 24 * 60 * 60 * 1000;
+    const exactAllowed = await exactAlarmsAllowed();
 
     const notifications = tasks
       .filter((task) => task.status !== "concluida" && task.status !== "cancelada")
       .filter((task) => Boolean(task.dueDate))
       .map((task) => {
         const time = task.dueTime ? task.dueTime : "09:00";
-        const when = new Date(`${task.dueDate}T${time}`).getTime();
-        return { task, when };
+        const due = new Date(`${task.dueDate}T${time}`).getTime();
+        return { task, when: due - REMINDER_LEAD_MS };
       })
       .filter(
         ({ when }) =>
@@ -167,7 +187,8 @@ export async function scheduleTaskReminders(tasks: Task[]): Promise<void> {
         channelId: NOTIFICATION_CHANNEL_ID,
         smallIcon: "ic_stat_taskhub",
         iconColor: "#235347",
-        schedule: { at: new Date(when) },
+        isExactNotification: exactAllowed,
+        schedule: { at: new Date(when), allowWhileIdle: true },
       }));
 
     if (notifications.length > 0) {

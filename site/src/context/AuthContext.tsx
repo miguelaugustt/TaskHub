@@ -85,7 +85,11 @@ function getAccounts(): StoredLocalAccount[] {
 }
 
 function saveAccounts(accounts: StoredLocalAccount[]): void {
-  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  try {
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  } catch {
+    // Armazenamento indisponível: a sessão local continua em memória.
+  }
 }
 
 function persistSession(user: User, token: string, rememberMe: boolean): void {

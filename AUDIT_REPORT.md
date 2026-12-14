@@ -16,12 +16,29 @@
 | Build de produção (`vite build`) | 🟢 OK |
 | Site no navegador (8 rotas) | 🟢 0 erros de console, fluxo completo validado |
 | Windows (smoke Electron) | 🟢 `SMOKE_OK` (registro, dashboard, automação, diagnóstico) |
-| Android — APK debug | 🟢 Rebuild com correções gerado (6,35 MB) |
+| Android — APK debug/release | 🟢 Debug 6,29 MB e **release assinado 2,53 MB** (R8, fontes offline, manifest endurecido) |
 | Android — teste on-device via USB | 🔴 **Não executado**: nenhum aparelho apareceu no `adb devices` |
 | Segurança / dados (Supabase) | 🟢 RLS ativo (consulta anônima retorna `[]`); `.env` não versionado |
 | Vulnerabilidades (`npm audit`) | 🟢 0 em site, windows e raiz |
 
 **Números:** 16 correções aplicadas · 8 riscos/pendências reportados (1 bloqueando teste on-device).
+
+---
+
+## Follow-up — pendências e riscos resolvidos (14/12/2026)
+
+| # | Pendência | Como foi resolvida |
+|---|---|---|
+| 1 | `allowBackup="true"` | `AndroidManifest.xml`: `allowBackup="false"` + `fullBackupContent="false"` (verificado no APK final com `aapt2`). |
+| 2 | Tablet travado em retrato | Removido `android:screenOrientation="portrait"`; o app é responsivo e agora gira com o aparelho (verificado no APK final). |
+| 3 | Alarmes exatos / divergência de horário no Android | `nativeMobile.ts`: lembretes do APK agora disparam **5 min antes** (igual web/Windows) e `allowWhileIdle`; verifica `checkExactNotificationSetting()` e usa alarme exato só se já permitido — **não abre mais a tela de configurações** do sistema ao agendar; se negado, agenda inexato. `notifyNative` usa `isExactNotification: false`. |
+| 4 | Fontes via Google Fonts (offline) | Fontes **auto-hospedadas**: 7 arquivos `.woff2` em `site/public/fonts/` (~229 KB) + `site/src/styles/fonts.css`; `@import` do Google removido. Validado no navegador: 4 fontes carregadas localmente, 0 requisições a `fonts.googleapis/gstatic`. |
+| 5 | Chunk JS > 500 kB | Rotas com `React.lazy` + `Suspense` e vendors separados em `vite.config.ts` (`vendor-react`, `vendor-supabase`, `vendor-ui`). Maior chunk caiu de 602 kB para 209 kB; **aviso de build eliminado**. |
+| 6 | APK apenas debug | Keystore RSA-4096 gerada em `%LOCALAPPDATA%\TaskHubKeys\taskhub-release.jks` (fora do repo; senha em `android/keystore.properties`, ambos no `.gitignore`). `android/app/build.gradle` assina release condicionalmente. **APK release assinado** gerado em `android/release/TaskHub-Android-1.0.0-release.apk` (2,53 MB, R8/minificado) e verificado com `apksigner verify` (V2 Signer OK). **Guardar a keystore + senha**: sem elas não é possível atualizar o app depois. |
+| 7 | `localStorage` em contas locais | `saveAccounts` em `AuthContext.tsx` agora tem `try/catch`. |
+| 8 | Android on-device via USB | 🔴 **Continua bloqueado** — `adb devices` vazio em todas as verificações. Nenhum aparelho foi detectado. |
+
+**Regressão após o follow-up:** `tsc` exit 0 · ESLint 0/0 · `vite build` OK sem avisos de chunk · site dev (8 rotas, lazy loading, fontes locais) 0 erros de console · Windows smoke `SMOKE_OK` · APK debug e release compilados com sucesso.
 
 ---
 

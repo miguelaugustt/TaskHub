@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import ErrorBoundary from "./components/Common/ErrorBoundary";
 import Navbar from "./components/Layout/Navbar";
@@ -7,14 +7,22 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { DataProvider } from "./context/DataContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider } from "./context/ToastContext";
-import AutomationsPage from "./pages/Automations/Automations";
-import LoginPage from "./pages/Auth/Login";
-import RegisterPage from "./pages/Auth/Register";
-import CalendarPage from "./pages/Calendar/Calendar";
-import DashboardPage from "./pages/Dashboard/Dashboard";
-import DevicesPage from "./pages/Devices/Devices";
-import SettingsPage from "./pages/Settings/Settings";
-import TasksPage from "./pages/Tasks/Tasks";
+
+// Rotas carregadas sob demanda: mantém o bundle inicial leve.
+const AutomationsPage = React.lazy(() => import("./pages/Automations/Automations"));
+const LoginPage = React.lazy(() => import("./pages/Auth/Login"));
+const RegisterPage = React.lazy(() => import("./pages/Auth/Register"));
+const CalendarPage = React.lazy(() => import("./pages/Calendar/Calendar"));
+const DashboardPage = React.lazy(() => import("./pages/Dashboard/Dashboard"));
+const DevicesPage = React.lazy(() => import("./pages/Devices/Devices"));
+const SettingsPage = React.lazy(() => import("./pages/Settings/Settings"));
+const TasksPage = React.lazy(() => import("./pages/Tasks/Tasks"));
+
+const RouteFallback: React.FC = () => (
+  <div className="d-flex justify-content-center align-items-center py-5">
+    <div className="spinner spinner-lg" aria-label="Carregando página" />
+  </div>
+);
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -89,7 +97,8 @@ function AppContent() {
       <Navbar />
       <div className="cv-shell-body">
         <main className={isAuthScreen ? "" : "cv-main"}>
-          <Routes>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
             <Route
               path="/login"
               element={
@@ -175,7 +184,8 @@ function AppContent() {
                 </div>
               }
             />
-          </Routes>
+            </Routes>
+          </Suspense>
         </main>
 
         {!isAuthScreen && (

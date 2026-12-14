@@ -681,7 +681,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     showDesktopNotification("Tarefas Atrasadas", message);
   }, [data.tasks, data.preferences.notifications, user]);
 
-  // Android (APK): agenda lembretes nativos nos horários de vencimento
+  // Android (APK): agenda lembretes nativos 5 minutos antes do vencimento
   React.useEffect(() => {
     if (!isAndroidNative() || !user || !data.preferences.notifications) return;
     void scheduleTaskReminders(data.tasks);

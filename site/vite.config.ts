@@ -21,4 +21,24 @@ export default defineConfig({
       '@styles': '/src/styles',
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('@supabase') || id.includes('/ws/')) return 'vendor-supabase';
+          if (id.includes('/react') || id.includes('/scheduler/')) return 'vendor-react';
+          if (
+            id.includes('/bootstrap/') ||
+            id.includes('/react-bootstrap/') ||
+            id.includes('/react-icons/') ||
+            id.includes('/date-fns/')
+          ) {
+            return 'vendor-ui';
+          }
+          return 'vendor';
+        },
+      },
+    },
+  },
 });
