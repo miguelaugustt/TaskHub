@@ -138,7 +138,7 @@ function mapPreferences(row: Row): UserPreferences {
     timeFormat: (row.time_format as UserPreferences["timeFormat"]) ?? "24h",
     notifications: Boolean(row.notifications),
     autoSync: Boolean(row.auto_sync),
-    syncIntervalMinutes: Number(row.sync_interval_minutes ?? 15),
+    syncIntervalMinutes: Number(row.sync_interval_minutes ?? 1),
     twoFactorEnabled: Boolean(row.two_factor_enabled),
     lastSyncAt: asString(row.last_sync_at),
   };
@@ -249,89 +249,142 @@ export async function loadUserData(
 let saveChain: Promise<void> = Promise.resolve();
 
 /**
- * Enfileira a gravação do snapshot completo do usuário no Supabase.
+ * Persiste apenas as linhas alteradas. Um snapshot completo por dispositivo
+ * podia apagar alterações recentes feitas em outro dispositivo.
  */
 export function queueUserDataSave(
   userId: string,
-  data: CloudSnapshot,
-): void {
-  if (!supabase) return;
-  const snapshot = JSON.parse(JSON.stringify(data)) as CloudSnapshot;
+  nextData: CloudSnapshot,
+  previousData: CloudSnapshot,
+): Promise<void> {
+  if (!supabase) return Promise.resolve();
+  const nextSnapshot = JSON.parse(JSON.stringify(nextData)) as CloudSnapshot;
+  const previousSnapshot = JSON.parse(
+    JSON.stringify(previousData),
+  ) as CloudSnapshot;
   saveChain = saveChain
     .catch(() => undefined)
-    .then(() => saveUserData(userId, snapshot))
+    .then(() => saveUserData(userId, previousSnapshot, nextSnapshot))
     .catch((error: unknown) => {
       console.error("Não foi possível salvar dados no Supabase:", error);
     });
+  return saveChain;
+}
+
+export function flushPendingCloudSaves(): Promise<void> {
+  return saveChain;
+}
+
+export function subscribeUserDataChanges(
+  userId: string,
+  onChange: () => void,
+): () => void {
+  const db = supabase;
+  if (!db) return () => undefined;
+
+  const channel = db
+    .channel(`taskhub-sync:${userId}`)
+    // user_preferences is written last for each local save, so it acts as a
+    // commit signal after the related collection rows have been persisted.
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "user_preferences",
+        filter: `user_id=eq.${userId}`,
+      },
+      onChange,
+    )
+    .subscribe((status) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.warn("Canal de sincronização TaskHub indisponível:", status);
+      }
+    });
+
+  return () => {
+    void db.removeChannel(channel);
+  };
 }
 
 async function saveUserData(
   userId: string,
-  data: CloudSnapshot,
+  previous: CloudSnapshot,
+  next: CloudSnapshot,
 ): Promise<void> {
   await Promise.all([
-    replaceCollection(
+    syncChangedCollection(
       "tasks",
       userId,
-      data.tasks.map((task) => taskToRow(userId, task)),
+      previous.tasks,
+      next.tasks,
+      (task) => taskToRow(userId, task),
     ),
-    replaceCollection(
+    syncChangedCollection(
       "automations",
       userId,
-      data.automations.map((automation) =>
-        automationToRow(userId, automation),
-      ),
+      previous.automations,
+      next.automations,
+      (automation) => automationToRow(userId, automation),
     ),
-    replaceCollection(
+    syncChangedCollection(
       "devices",
       userId,
-      data.devices.map((device) => deviceToRow(userId, device)),
+      previous.devices,
+      next.devices,
+      (device) => deviceToRow(userId, device),
     ),
-    replaceCollection(
+    syncChangedCollection(
       "sync_logs",
       userId,
-      data.syncHistory.map((entry) => syncLogToRow(userId, entry)),
+      previous.syncHistory,
+      next.syncHistory,
+      (entry) => syncLogToRow(userId, entry),
     ),
-    savePreferences(userId, data.preferences),
   ]);
+  // This final write triggers the other logged-in clients to pull a consistent
+  // snapshot after all changed records from this save have finished.
+  await savePreferences(userId, next.preferences);
 }
 
-async function replaceCollection(
+async function syncChangedCollection<T extends { id: string }>(
   table: string,
   userId: string,
-  rows: Row[],
+  previous: T[],
+  next: T[],
+  serialize: (item: T) => Row,
 ): Promise<void> {
   const db = supabase;
   if (!db) return;
 
-  if (rows.length > 0) {
-    const { error } = await db.from(table).upsert(rows, { onConflict: "id" });
+  const previousById = new Map(previous.map((item) => [item.id, item]));
+  const nextById = new Map(next.map((item) => [item.id, item]));
+  const changedRows = next
+    .filter((item) => {
+      const oldItem = previousById.get(item.id);
+      return !oldItem || JSON.stringify(oldItem) !== JSON.stringify(item);
+    })
+    .map(serialize);
+
+  if (changedRows.length > 0) {
+    const { error } = await db
+      .from(table)
+      .upsert(changedRows, { onConflict: "id" });
     if (error) {
       throw new Error(`[${table}] ${error.message}`);
     }
   }
 
-  const keepIds = new Set(rows.map((row) => String(row.id)));
-
-  const { data: existing, error: selectError } = await db
-    .from(table)
-    .select("id")
-    .eq("user_id", userId);
-  if (selectError) {
-    throw new Error(`[${table}] ${selectError.message}`);
-  }
-
-  const staleIds = (existing ?? [])
-    .map((row) => String((row as Row).id))
-    .filter((id) => !keepIds.has(id));
-
-  if (staleIds.length === 0) return;
+  const removedIds = previous
+    .filter((item) => !nextById.has(item.id))
+    .map((item) => item.id);
+  if (removedIds.length === 0) return;
 
   const { error: deleteError } = await db
     .from(table)
     .delete()
     .eq("user_id", userId)
-    .in("id", staleIds);
+    .in("id", removedIds);
   if (deleteError) {
     throw new Error(`[${table}] ${deleteError.message}`);
   }
@@ -362,7 +415,7 @@ function defaultPreferences(): UserPreferences {
     timeFormat: "24h",
     notifications: true,
     autoSync: true,
-    syncIntervalMinutes: 15,
+    syncIntervalMinutes: 1,
     twoFactorEnabled: false,
   };
 }

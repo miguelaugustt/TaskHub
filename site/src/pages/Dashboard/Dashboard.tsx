@@ -42,7 +42,7 @@ const DashboardPage: React.FC = () => {
   });
 
   const activeAutomations = automations.filter((a) => a.enabled).length;
-  const onlineDevices = devices.filter((d) => d.connected).length;
+  const deviceCount = devices.length;
   const doneToday = todayTasks.filter((t) => t.status === "concluida").length;
   const dayProgress =
     todayTasks.length > 0 ? Math.round((doneToday / todayTasks.length) * 100) : 0;
@@ -130,7 +130,7 @@ const DashboardPage: React.FC = () => {
           </h1>
           <p className="page-subtitle mt-1">
             <span className="cv-tabular">{activeAutomations}</span> automação(ões) ativa(s) ·{" "}
-            <span className="cv-tabular">{onlineDevices}</span> dispositivo(s) online
+            <span className="cv-tabular">{deviceCount}</span> aparelho(s) nesta conta
           </p>
         </div>
 
@@ -427,9 +427,7 @@ const DashboardPage: React.FC = () => {
               Pulso do computador
             </h2>
             <p style={{ margin: "0 0 14px", fontSize: "0.875rem", color: "var(--cv-ink-muted)" }}>
-              {onlineDevices > 0
-                ? `${onlineDevices} dispositivo(s) conectados e ${activeAutomations} automação(ões) prontas.`
-                : "Conecte seu computador para disparar rotinas locais."}
+              {`${deviceCount} aparelho(s) registrados. As alterações sincronizam entre sessões da mesma conta; automações locais rodam no app Windows.`}
             </p>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <Link

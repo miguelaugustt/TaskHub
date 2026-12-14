@@ -269,11 +269,15 @@ function initialWindowOptions() {
     minWidth: 900,
     minHeight: 620,
     show: false,
-    backgroundColor: "#faf7f2",
+    backgroundColor: "#f6f5ef",
     title: "TaskHub",
     autoHideMenuBar: true,
     paintWhenInitiallyHidden: true,
-    icon: path.join(__dirname, "build", "icon.png"),
+    icon: path.join(
+      __dirname,
+      "build",
+      process.platform === "win32" ? "icon.ico" : "icon.png",
+    ),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -925,7 +929,7 @@ function runSmokeTest(window) {
 
             const dashboardText = await waitForText(
               window,
-              "TOTAL DE TAREFAS",
+              "Total de tarefas",
               20000,
             );
 

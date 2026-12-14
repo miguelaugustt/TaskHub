@@ -18,14 +18,6 @@ const OS_META: Record<Device["os"], { label: string }> = {
   macos: { label: "macOS" },
 };
 
-function generatePairingCode(): string {
-  const bytes = new Uint8Array(3);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
-    .join("")
-    .toUpperCase();
-}
-
 const DevicesPage: React.FC = () => {
   const {
     devices,
@@ -37,7 +29,6 @@ const DevicesPage: React.FC = () => {
   const { showToast } = useToast();
 
   const [pairModalOpen, setPairModalOpen] = React.useState(false);
-  const [pairingCode, setPairingCode] = React.useState("");
   const [newDeviceName, setNewDeviceName] = React.useState("");
   const [newDeviceOs, setNewDeviceOs] = React.useState<Device["os"]>("windows");
   const [newDeviceMaster, setNewDeviceMaster] = React.useState(false);
@@ -50,7 +41,6 @@ const DevicesPage: React.FC = () => {
   const secondaryDevices = devices.filter((d) => d.type === "secondary");
 
   const handleOpenPair = () => {
-    setPairingCode(generatePairingCode());
     setNewDeviceName("");
     setNewDeviceOs("windows");
     setNewDeviceMaster(false);
@@ -74,14 +64,14 @@ const DevicesPage: React.FC = () => {
       isActive: true,
     });
 
-    showToast(`"${cleanName}" vinculado com sucesso.`, "success");
+    showToast(`"${cleanName}" adicionado à lista desta conta.`, "success");
     setPairModalOpen(false);
   };
 
   const handleConfirmRemove = () => {
     if (!deviceToRemove) return;
     removeDevice(deviceToRemove.id);
-    showToast(`"${deviceToRemove.name}" desvinculado.`, "info");
+    showToast(`"${deviceToRemove.name}" removido da lista.`, "info");
     setDeviceToRemove(null);
   };
 
@@ -90,8 +80,8 @@ const DevicesPage: React.FC = () => {
     toggleDeviceConnection(deviceToToggle.id);
     showToast(
       deviceToToggle.connected
-        ? `"${deviceToToggle.name}" desconectado.`
-        : `"${deviceToToggle.name}" reconectado.`,
+        ? `"${deviceToToggle.name}" pausado na lista.`
+        : `"${deviceToToggle.name}" ativado na lista.`,
       "info",
     );
     setDeviceToToggle(null);
@@ -114,7 +104,7 @@ const DevicesPage: React.FC = () => {
             Meus Dispositivos
           </h1>
           <p className="page-subtitle mt-1">
-            Acompanhe quais computadores e celulares estão conectados ao seu espaço
+            Gerencie a lista de aparelhos desta conta. Para sincronizar dados, entre nela nos outros dispositivos.
           </p>
         </div>
 
@@ -124,7 +114,7 @@ const DevicesPage: React.FC = () => {
           style={{ padding: "0 18px" }}
           onClick={handleOpenPair}
         >
-          + Vincular dispositivo
+          + Adicionar aparelho
         </button>
       </header>
 
@@ -149,8 +139,7 @@ const DevicesPage: React.FC = () => {
                 <span className="cv-chip cv-chip-primary">★ Dispositivo principal</span>
                 {masterDevice && (
                   <span className={`cv-chip ${masterDevice.connected ? "cv-chip-success" : "cv-chip-urgente"}`}>
-                    <span className={`cv-live-dot ${masterDevice.connected ? "" : "is-offline"}`} aria-hidden="true" />
-                    {masterDevice.connected ? "Online agora" : "Offline"}
+                    {masterDevice.connected ? "Ativo na lista" : "Pausado na lista"}
                   </span>
                 )}
               </div>
@@ -164,7 +153,7 @@ const DevicesPage: React.FC = () => {
                   <>
                     {OS_META[masterDevice.os].label}
                     {masterDevice.agentVersion ? ` · App v${masterDevice.agentVersion}` : ""} ·
-                    última atividade: {formatRelativeTime(masterDevice.lastConnected)}
+                    adicionado {formatRelativeTime(masterDevice.lastConnected)}
                   </>
                 ) : (
                   "Defina um computador principal para executar suas automações."
@@ -186,7 +175,7 @@ const DevicesPage: React.FC = () => {
                   size="sm"
                   onClick={() => setDeviceToToggle(masterDevice)}
                 >
-                  {masterDevice.connected ? "Desconectar" : "Reconectar"}
+                  {masterDevice.connected ? "Pausar" : "Ativar"}
                 </Button>
               </div>
             )}
@@ -208,10 +197,10 @@ const DevicesPage: React.FC = () => {
                 Nenhum outro dispositivo vinculado
               </p>
               <p className="text-muted small mb-3">
-                Pareie outro computador ou celular para acompanhar suas tarefas em qualquer tela.
+                Entre com a mesma conta TaskHub nos outros aparelhos para receber suas tarefas e alterações. Esta lista é apenas para organização.
               </p>
               <Button variant="outline" size="sm" onClick={handleOpenPair}>
-                Gerar código de pareamento
+                Adicionar aparelho à lista
               </Button>
             </div>
           ) : (
@@ -223,15 +212,11 @@ const DevicesPage: React.FC = () => {
                   style={{ flexWrap: "wrap" }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: "200px" }}>
-                    <span
-                      className={`cv-live-dot ${device.connected ? "" : "is-offline"}`}
-                      aria-hidden="true"
-                    />
                     <div>
                       <div style={{ fontWeight: 600 }}>{device.name}</div>
                       <div className="small text-muted">
-                        {OS_META[device.os].label} · {device.connected ? "Conectado" : "Desconectado"} ·{" "}
-                        {formatRelativeTime(device.lastConnected)}
+                        {OS_META[device.os].label} · {device.connected ? "Ativo na lista" : "Pausado"} ·{" "}
+                        adicionado {formatRelativeTime(device.lastConnected)}
                       </div>
                     </div>
                   </div>
@@ -252,7 +237,7 @@ const DevicesPage: React.FC = () => {
                       size="sm"
                       onClick={() => setDeviceToToggle(device)}
                     >
-                      {device.connected ? "Desconectar" : "Conectar"}
+                      {device.connected ? "Pausar" : "Ativar"}
                     </Button>
                     <Button
                       variant="ghost"
@@ -285,19 +270,19 @@ const DevicesPage: React.FC = () => {
           }}
         >
           <div className="th-card p-3">
-            <div className="cv-stat-label">Online</div>
+            <div className="cv-stat-label">Ativos na lista</div>
             <div className="cv-display cv-tabular" style={{ fontSize: "1.65rem", fontWeight: 700, color: "var(--cv-success-ink)" }}>
               {devices.filter((d) => d.connected).length}
             </div>
           </div>
           <div className="th-card p-3">
-            <div className="cv-stat-label">Offline</div>
+            <div className="cv-stat-label">Pausados</div>
             <div className="cv-display cv-tabular" style={{ fontSize: "1.65rem", fontWeight: 700 }}>
               {devices.filter((d) => !d.connected).length}
             </div>
           </div>
           <div className="th-card p-3">
-            <div className="cv-stat-label">Total pareados</div>
+            <div className="cv-stat-label">Total na conta</div>
             <div className="cv-display cv-tabular" style={{ fontSize: "1.65rem", fontWeight: 700 }}>
               {devices.length}
             </div>
@@ -305,11 +290,11 @@ const DevicesPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Pairing modal */}
+      {/* Device list entry; account login enables cross-device data sync. */}
       <Modal
         isOpen={pairModalOpen}
         onClose={() => setPairModalOpen(false)}
-        title="Vincular novo dispositivo"
+        title="Adicionar aparelho à lista"
         size="md"
       >
         <form onSubmit={handleAddDevice}>
@@ -321,13 +306,9 @@ const DevicesPage: React.FC = () => {
               borderRadius: "var(--r-md)",
             }}
           >
-            <small className="text-muted d-block mb-1">Código temporário de pareamento</small>
-            <div
-              className="cv-mono cv-tabular fw-bold"
-              style={{ fontSize: "1.65rem", letterSpacing: "0.22em", color: "var(--cv-primary)" }}
-            >
-              {pairingCode}
-            </div>
+            <p className="mb-0 text-start">
+              Para sincronizar dados, instale o TaskHub no outro aparelho e entre com esta mesma conta Supabase. O registro abaixo só organiza a lista de aparelhos.
+            </p>
           </div>
 
           <div className="mb-3">
@@ -373,7 +354,7 @@ const DevicesPage: React.FC = () => {
               Cancelar
             </Button>
             <Button type="submit" variant="primary" size="md">
-              Concluir pareamento
+              Adicionar à lista
             </Button>
           </div>
         </form>
@@ -412,17 +393,15 @@ const DevicesPage: React.FC = () => {
         )}
       </Modal>
 
-      {/* Remote connection confirmation */}
+      {/* Pause/resume a device list entry */}
       <Modal
         isOpen={!!deviceToToggle}
         onClose={() => setDeviceToToggle(null)}
-        title={deviceToToggle?.connected ? "Desconectar dispositivo" : "Reconectar dispositivo"}
+        title={deviceToToggle?.connected ? "Pausar aparelho na lista" : "Ativar aparelho na lista"}
         size="sm"
       >
         <p className="mb-4">
-          {deviceToToggle?.connected
-            ? `Desconectar "${deviceToToggle?.name}" agora? Ele deixará de receber comandos até ser reconectado.`
-            : `Reconectar "${deviceToToggle?.name}" para sincronizar tarefas e automações?`}
+          {`Alterar o estado de "${deviceToToggle?.name}" nesta lista? Isso não desconecta a conta nem pausa a sincronização de dados.`}
         </p>
         <div className="d-flex justify-content-end gap-2">
           <Button variant="ghost" size="md" onClick={() => setDeviceToToggle(null)}>
@@ -442,14 +421,14 @@ const DevicesPage: React.FC = () => {
         size="sm"
       >
         <p className="mb-4">
-          Remover o acesso de <strong>{deviceToRemove?.name}</strong>? Você poderá vinculá-lo novamente depois com um novo código.
+          Remover <strong>{deviceToRemove?.name}</strong> desta lista? A sincronização da conta continua nos aparelhos em que ela estiver conectada.
         </p>
         <div className="d-flex justify-content-end gap-2">
           <Button variant="ghost" size="md" onClick={() => setDeviceToRemove(null)}>
             Cancelar
           </Button>
           <Button variant="danger" size="md" onClick={handleConfirmRemove}>
-            Desvincular
+            Remover da lista
           </Button>
         </div>
       </Modal>

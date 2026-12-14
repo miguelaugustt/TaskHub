@@ -46,9 +46,10 @@ function getInitialTheme(): ThemeMode {
 function applyThemeToDocument(mode: ThemeMode): void {
   document.documentElement.setAttribute("data-theme", mode);
   document.documentElement.setAttribute("data-bs-theme", mode);
+  document.documentElement.style.colorScheme = mode;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute("content", mode === "dark" ? "#161412" : "#FAF7F2");
+    meta.setAttribute("content", mode === "dark" ? "#101B1E" : "#F1F4EF");
   }
   // No Android nativo mantém a status bar alinhada ao tema.
   void syncStatusBarTheme(mode === "dark");

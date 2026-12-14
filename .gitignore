@@ -11,15 +11,40 @@ release/
 smoke.png
 smoke-*.png
 
-# Variáveis de ambiente (nunca versionar)
-.env
-.env.*
+# Credenciais, configurações locais e chaves privadas (nunca versionar)
+.env*
 !.env.example
+!**/.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+android/local.properties
 
 # Assinatura Android (nunca versionar chaves)
 android/keystore.properties
 *.jks
 *.keystore
+
+# Saídas de build Android e arquivos de distribuição
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+*.apk
+*.aab
+
+# Dados privados e estado local do Supabase
+supabase/.temp/
+supabase/.branches/
+supabase/.cache/
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.sql.gz
+taskhub-backup-*.json
+taskhub-export-*.json
 
 # Vercel
 .vercel

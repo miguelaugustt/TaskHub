@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Paleta Caderno Vivo (tema escuro: Carvão & Pergaminho) -->
-    <color name="colorPrimary">#6FC0A5</color>
-    <color name="colorPrimaryDark">#5AAE92</color>
-    <color name="colorAccent">#EA8A65</color>
+    <color name="colorPrimary">#8FB99B</color>
+    <color name="colorPrimaryDark">#7EAA8B</color>
+    <color name="colorAccent">#E19A7F</color>
 
-    <color name="cv_bg">#161412</color>
-    <color name="cv_surface">#201D19</color>
-    <color name="cv_ink">#F2ECE1</color>
-    <color name="cv_primary">#6FC0A5</color>
-    <color name="cv_accent">#EA8A65</color>
-    <color name="splash_background">#161412</color>
+    <color name="cv_bg">#171C18</color>
+    <color name="cv_surface">#202721</color>
+    <color name="cv_ink">#F1F0E8</color>
+    <color name="cv_primary">#8FB99B</color>
+    <color name="cv_accent">#E19A7F</color>
+    <color name="splash_background">#171C18</color>
 </resources>

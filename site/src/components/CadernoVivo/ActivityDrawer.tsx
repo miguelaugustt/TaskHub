@@ -17,7 +17,7 @@ export const ActivityDrawer: React.FC<ActivityDrawerProps> = ({
   initialTab = "notifications",
 }) => {
   const navigate = useNavigate();
-  const { tasks, automations, devices, syncHistory, triggerSync } = useData();
+  const { tasks, automations, syncHistory, triggerSync } = useData();
   const [tab, setTab] = React.useState<"notifications" | "history">(initialTab);
   const [dismissedIds, setDismissedIds] = React.useState<string[]>([]);
 
@@ -42,7 +42,6 @@ export const ActivityDrawer: React.FC<ActivityDrawerProps> = ({
     return d && isToday(d) && t.status !== "concluida";
   });
   const errorAutomations = automations.filter((a) => a.status === "error");
-  const offlineMaster = devices.find((d) => d.type === "master" && !d.connected);
 
   const notifications = [
     ...overdue.slice(0, 4).map((t) => ({
@@ -66,17 +65,6 @@ export const ActivityDrawer: React.FC<ActivityDrawerProps> = ({
       tone: "warning" as const,
       route: "/automations",
     })),
-    ...(offlineMaster
-      ? [
-          {
-            id: `dev-${offlineMaster.id}`,
-            title: `${offlineMaster.name} está offline`,
-            detail: "Rotinas locais aguardam conexão.",
-            tone: "warning" as const,
-            route: "/devices",
-          },
-        ]
-      : []),
   ].filter((n) => !dismissedIds.includes(n.id));
 
   const todayLogs = syncHistory.filter((entry) => {
@@ -233,7 +221,7 @@ export const ActivityDrawer: React.FC<ActivityDrawerProps> = ({
                 type="button"
                 className="th-btn th-btn-secondary"
                 style={{ minHeight: "36px", padding: "0 12px", fontSize: "0.82rem" }}
-                onClick={() => triggerSync()}
+                onClick={() => void triggerSync()}
               >
                 Sincronizar agora
               </button>

@@ -8,8 +8,8 @@ import type { Task } from "../types";
  * usam import dinâmico e só agem quando `Capacitor.isNativePlatform()` é true.
  */
 
-const STATUS_BG_LIGHT = "#FAF7F2";
-const STATUS_BG_DARK = "#161412";
+const STATUS_BG_LIGHT = "#F1F4EF";
+const STATUS_BG_DARK = "#101B1E";
 const NOTIFICATION_CHANNEL_ID = "taskhub-reminders";
 /** Mesmo aviso antecipado do app web/Windows: 5 minutos antes do vencimento. */
 const REMINDER_LEAD_MS = 5 * 60 * 1000;
@@ -38,7 +38,8 @@ export async function syncStatusBarTheme(isDark: boolean): Promise<void> {
   if (!isNativeMobile()) return;
   try {
     const { StatusBar, Style } = await import("@capacitor/status-bar");
-    await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
+    // Style.Dark means dark status-bar icons; Style.Light means light icons.
+    await StatusBar.setStyle({ style: isDark ? Style.Light : Style.Dark });
     await StatusBar.setBackgroundColor({
       color: isDark ? STATUS_BG_DARK : STATUS_BG_LIGHT,
     });
@@ -107,9 +108,9 @@ export async function notifyNative(
           body,
           channelId: NOTIFICATION_CHANNEL_ID,
           smallIcon: "ic_stat_taskhub",
-          iconColor: "#235347",
+          iconColor: "#315B48",
           isExactNotification: false,
-          schedule: { at: new Date(Date.now() + 300) },
+          schedule: { at: new Date(Date.now() + 1_000) },
         },
       ],
     });
@@ -186,7 +187,7 @@ export async function scheduleTaskReminders(tasks: Task[]): Promise<void> {
         body: task.title,
         channelId: NOTIFICATION_CHANNEL_ID,
         smallIcon: "ic_stat_taskhub",
-        iconColor: "#235347",
+        iconColor: "#315B48",
         isExactNotification: exactAllowed,
         schedule: { at: new Date(when), allowWhileIdle: true },
       }));

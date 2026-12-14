@@ -12,6 +12,11 @@ import { Select } from "../../components/Native/Select";
 import { Switch } from "../../components/Native/Switch";
 import { Modal } from "../../components/Native/Modal";
 import ActivityDrawer from "../../components/CadernoVivo/ActivityDrawer";
+import {
+  isAndroidNative,
+  notifyNative,
+  requestNotificationPermission,
+} from "../../services/nativeMobile";
 
 const SETTINGS_TABS = [
   { id: "general" as const, name: "Geral" },
@@ -41,6 +46,7 @@ const SettingsPage: React.FC = () => {
   const [deleteModalOpen, setDeleteModalOpen] = React.useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = React.useState(false);
   const [historyDrawerOpen, setHistoryDrawerOpen] = React.useState(false);
+  const [isSendingNotificationTest, setIsSendingNotificationTest] = React.useState(false);
 
   React.useEffect(() => {
     setProfileName(user?.name || "");
@@ -71,9 +77,35 @@ const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleSyncNow = () => {
-    const log = triggerSync();
+  const handleSyncNow = async () => {
+    const log = await triggerSync();
     showToast(log.summary, log.status === "success" ? "success" : "warning", "Sincronização");
+  };
+
+  const handleTestNotification = async () => {
+    setIsSendingNotificationTest(true);
+    try {
+      const granted = await requestNotificationPermission();
+      if (!granted) {
+        showToast(
+          "Permita notificações do TaskHub nas configurações do Android e tente novamente.",
+          "warning",
+        );
+        return;
+      }
+      const delivered = await notifyNative(
+        "TaskHub está pronto",
+        "As notificações de tarefas estão funcionando neste celular.",
+      );
+      showToast(
+        delivered
+          ? "Notificação de teste enviada."
+          : "Não foi possível enviar. Confira as notificações do TaskHub no Android.",
+        delivered ? "success" : "warning",
+      );
+    } finally {
+      setIsSendingNotificationTest(false);
+    }
   };
 
   const handleExport = () => {
@@ -232,10 +264,37 @@ const SettingsPage: React.FC = () => {
               <label className="d-flex align-items-center gap-2 cursor-pointer mb-0 small">
                 <Switch
                   checked={preferences.notifications}
-                  onChange={(e) => updatePreferences({ notifications: e.target.checked })}
+                  onChange={async (e) => {
+                    const enabled = e.target.checked;
+                    updatePreferences({ notifications: enabled });
+                    if (enabled && isAndroidNative()) {
+                      const granted = await requestNotificationPermission();
+                      showToast(
+                        granted
+                          ? "Notificações permitidas neste celular."
+                          : "Permita notificações do TaskHub nas configurações do Android.",
+                        granted ? "success" : "warning",
+                      );
+                    }
+                  }}
                 />
                 Exibir notificações de tarefas e automações
               </label>
+              {isAndroidNative() && (
+                <div className="d-flex flex-column align-items-start gap-2">
+                  <p className="text-muted small mb-0">
+                    O Android precisa autorizar os avisos do TaskHub. Envie um teste para confirmar que eles aparecem na barra de notificações.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void handleTestNotification()}
+                    disabled={isSendingNotificationTest}
+                  >
+                    {isSendingNotificationTest ? "Enviando…" : "Enviar notificação de teste"}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
 
@@ -256,9 +315,9 @@ const SettingsPage: React.FC = () => {
                   style={{
                     textAlign: "left",
                     cursor: "pointer",
-                    background: "#FAF7F2",
-                    color: "#221F1B",
-                    borderColor: !isDark ? "var(--cv-primary)" : "#E6DDD0",
+                    background: "#F1F4EF",
+                    color: "#142629",
+                    borderColor: !isDark ? "var(--cv-primary)" : "#D7E0DC",
                     borderWidth: !isDark ? "2px" : "1px",
                   }}
                 >
@@ -266,9 +325,9 @@ const SettingsPage: React.FC = () => {
                     <span className="fw-bold">☀️ Claro · Papel & Linho</span>
                     {!isDark && <span className="cv-chip cv-chip-primary">Ativo</span>}
                   </div>
-                  <div style={{ height: "42px", borderRadius: "10px", background: "#FFFDF9", border: "1px solid #E6DDD0", padding: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#235347" }} />
-                    <span style={{ width: "60%", height: "8px", borderRadius: "99px", background: "#E6DDD0" }} />
+                  <div style={{ height: "42px", borderRadius: "10px", background: "#FBFCF9", border: "1px solid #D7E0DC", padding: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#1C5050" }} />
+                    <span style={{ width: "60%", height: "8px", borderRadius: "99px", background: "#E8EDE7" }} />
                   </div>
                 </button>
 
@@ -279,9 +338,9 @@ const SettingsPage: React.FC = () => {
                   style={{
                     textAlign: "left",
                     cursor: "pointer",
-                    background: "#161412",
-                    color: "#F2ECE1",
-                    borderColor: isDark ? "var(--cv-primary)" : "#36312B",
+                    background: "#101B1E",
+                    color: "#EDF3EC",
+                    borderColor: isDark ? "var(--cv-primary)" : "#2B4142",
                     borderWidth: isDark ? "2px" : "1px",
                   }}
                 >
@@ -289,9 +348,9 @@ const SettingsPage: React.FC = () => {
                     <span className="fw-bold">🌙 Escuro · Carvão</span>
                     {isDark && <span className="cv-chip cv-chip-primary">Ativo</span>}
                   </div>
-                  <div style={{ height: "42px", borderRadius: "10px", background: "#201D19", border: "1px solid #36312B", padding: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#6FC0A5" }} />
-                    <span style={{ width: "60%", height: "8px", borderRadius: "99px", background: "#36312B" }} />
+                  <div style={{ height: "42px", borderRadius: "10px", background: "#172528", border: "1px solid #2B4142", padding: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#A7D4CB" }} />
+                    <span style={{ width: "60%", height: "8px", borderRadius: "99px", background: "#1E3032" }} />
                   </div>
                 </button>
               </div>
@@ -355,23 +414,10 @@ const SettingsPage: React.FC = () => {
                 <div>
                   <div className="fw-semibold">Autenticação em duas etapas (2FA)</div>
                   <small className="text-muted">
-                    Proteção extra ao parear novos dispositivos.
+                    Ainda não está integrada. A ativação desta opção será disponibilizada quando houver validação real do Supabase Auth.
                   </small>
                 </div>
-                <Button
-                  variant={preferences.twoFactorEnabled ? "primary" : "outline"}
-                  size="sm"
-                  onClick={() => {
-                    const next = !preferences.twoFactorEnabled;
-                    updatePreferences({ twoFactorEnabled: next });
-                    showToast(
-                      next ? "2FA ativado para sua conta." : "2FA desativado.",
-                      next ? "success" : "info",
-                    );
-                  }}
-                >
-                  {preferences.twoFactorEnabled ? "Ativado" : "Ativar"}
-                </Button>
+                <span className="cv-chip cv-chip-baixa">Indisponível</span>
               </div>
             </div>
           )}
@@ -382,31 +428,23 @@ const SettingsPage: React.FC = () => {
                 Sincronização
               </h2>
 
+              <div className="th-card p-3 small" role="status">
+                {isCloudMode
+                  ? "Conta Supabase ativa. Entre com a mesma conta no Windows, Android ou web para compartilhar tarefas e alterações entre os aparelhos."
+                  : "Esta sessão está em modo local. Para sincronizar aparelhos, entre com uma conta conectada ao Supabase em cada um."}
+              </div>
+
               <label className="d-flex align-items-center gap-2 cursor-pointer small">
                 <Switch
                   checked={preferences.autoSync}
                   onChange={(e) => updatePreferences({ autoSync: e.target.checked })}
                 />
-                Sincronizar automaticamente quando houver conexão
+                Receber alterações dos outros aparelhos conectados à mesma conta
               </label>
 
-              <div>
-                <label className="d-block fw-semibold small mb-1">Frequência</label>
-                <Select
-                  options={[
-                    { value: "5", label: "A cada 5 minutos" },
-                    { value: "15", label: "A cada 15 minutos" },
-                    { value: "30", label: "A cada 30 minutos" },
-                    { value: "60", label: "A cada hora" },
-                    { value: "0", label: "Apenas manualmente" },
-                  ]}
-                  value={preferences.syncIntervalMinutes.toString()}
-                  onChange={(e) =>
-                    updatePreferences({ syncIntervalMinutes: Number(e.target.value) })
-                  }
-                  fullWidth
-                />
-              </div>
+              <p className="small text-muted mb-0">
+                Se o Realtime do Supabase estiver indisponível, o app busca alterações novas a cada minuto.
+              </p>
 
               <div className="small text-muted">
                 Última sincronização:{" "}

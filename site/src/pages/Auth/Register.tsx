@@ -3,6 +3,8 @@ import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
+import BrandMark from "../../components/Brand/BrandMark";
+import ThemeIcon from "../../components/Common/ThemeIcon";
 import { useTheme } from "../../context/ThemeContext";
 import { evaluatePasswordStrength } from "../../utils/security";
 import { Button } from "../../components/Native/Button";
@@ -68,12 +70,7 @@ const RegisterPage: React.FC = () => {
       <aside className="cv-auth-editorial" aria-hidden="true">
         <div>
           <div style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
-            <span className="cv-brand-mark">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 4h11a3 3 0 0 1 3 3v13H7a2 2 0 0 1-2-2V4Z" />
-                <path d="m9 11.5 2 2 4-4" />
-              </svg>
-            </span>
+            <BrandMark />
             <span className="cv-brand-name">TaskHub</span>
           </div>
         </div>
@@ -97,12 +94,7 @@ const RegisterPage: React.FC = () => {
         <div className="cv-auth-box">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <span className="cv-brand-mark" style={{ width: "36px", height: "36px" }} aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 4h11a3 3 0 0 1 3 3v13H7a2 2 0 0 1-2-2V4Z" />
-                  <path d="m9 11.5 2 2 4-4" />
-                </svg>
-              </span>
+              <BrandMark style={{ width: "36px", height: "36px" }} />
               <span className="cv-brand-name">TaskHub</span>
             </div>
             <button
@@ -112,7 +104,8 @@ const RegisterPage: React.FC = () => {
               onClick={toggleTheme}
               aria-label="Alternar tema"
             >
-              {isDark ? "☀️ Claro" : "🌙 Escuro"}
+              <ThemeIcon isDark={isDark} />
+              <span>{isDark ? "Claro" : "Escuro"}</span>
             </button>
           </div>
 

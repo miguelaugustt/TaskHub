@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Cores base exigidas pelo template -->
-    <color name="colorPrimary">#235347</color>
-    <color name="colorPrimaryDark">#15352d</color>
-    <color name="colorAccent">#bc4b28</color>
+    <color name="colorPrimary">#315B48</color>
+    <color name="colorPrimaryDark">#1E3C2E</color>
+    <color name="colorAccent">#BD6249</color>
 
     <!-- Paleta Caderno Vivo (tema claro) -->
-    <color name="cv_bg">#FAF7F2</color>
-    <color name="cv_surface">#FFFDF9</color>
-    <color name="cv_ink">#221F1B</color>
-    <color name="cv_primary">#235347</color>
-    <color name="cv_accent">#BC4B28</color>
-    <color name="splash_background">#FAF7F2</color>
+    <color name="cv_bg">#F6F5EF</color>
+    <color name="cv_surface">#FFFEFA</color>
+    <color name="cv_ink">#202821</color>
+    <color name="cv_primary">#315B48</color>
+    <color name="cv_accent">#BD6249</color>
+    <color name="splash_background">#F6F5EF</color>
 </resources>

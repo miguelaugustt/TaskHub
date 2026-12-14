@@ -162,7 +162,7 @@ create table if not exists public.user_preferences (
   time_format text not null default '24h',
   notifications boolean not null default true,
   auto_sync boolean not null default true,
-  sync_interval_minutes integer not null default 15,
+  sync_interval_minutes integer not null default 1,
   two_factor_enabled boolean not null default false,
   last_sync_at timestamptz
 );
@@ -269,3 +269,21 @@ $$;
 revoke all on function public.delete_account() from public;
 revoke all on function public.delete_account() from anon;
 grant execute on function public.delete_account() to authenticated;
+
+-- Mudanças na linha de preferências sinalizam que um snapshot incremental foi
+-- persistido; os outros clientes então baixam as coleções atualizadas.
+do $$
+begin
+  if exists (
+    select 1 from pg_publication where pubname = 'supabase_realtime'
+  ) and not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'user_preferences'
+  ) then
+    execute 'alter publication supabase_realtime add table public.user_preferences';
+  end if;
+end;
+$$;

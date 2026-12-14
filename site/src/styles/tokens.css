@@ -1,55 +1,57 @@
-/* TaskHub — Design System "Caderno Vivo"
-   Tokens de cor (Claro: Papel & Linho | Escuro: Carvão & Pergaminho),
-   tipografia editorial/funcional, raios orgânicos, sombras em camadas e movimento. */
+/* TaskHub — Caderno Vivo: papel, tinta botânica e terracota. */
 
 :root,
 [data-theme="light"] {
   /* ==================== PALETA CADERNO VIVO (CLARO) ==================== */
-  --cv-bg: #faf7f2;
-  --cv-surface: #fffdf9;
-  --cv-surface-soft: #f3ede3;
-  --cv-surface-hover: #ebe3d6;
-  --cv-surface-pressed: #e2d8c7;
+  --cv-bg: #f1f4ef;
+  --cv-surface: #fbfcf9;
+  --cv-surface-soft: #e8ede7;
+  --cv-surface-hover: #e0e8e0;
+  --cv-surface-pressed: #d4ded5;
 
-  --cv-ink: #221f1b;
-  --cv-ink-muted: #5e574e;
-  --cv-ink-subtle: #8a8175;
+  --cv-ink: #142629;
+  --cv-ink-muted: #526568;
+  --cv-ink-subtle: #718184;
 
-  --cv-border: #e6ddd0;
-  --cv-border-strong: #cfc3b2;
+  --cv-border: #d7e0dc;
+  --cv-border-strong: #b7c7c2;
 
   /* Primária: Verde-Sálvia Profundo */
-  --cv-primary: #235347;
-  --cv-primary-rgb: 35, 83, 71;
-  --cv-primary-hover: #1b4238;
-  --cv-primary-pressed: #15352d;
-  --cv-primary-ink: #fffdf9;
-  --cv-primary-soft: rgba(35, 83, 71, 0.1);
-  --cv-primary-glow: rgba(35, 83, 71, 0.22);
+  --cv-primary: #1c5050;
+  --cv-primary-rgb: 28, 80, 80;
+  --cv-primary-hover: #164343;
+  --cv-primary-pressed: #103837;
+  --cv-primary-ink: #f7fbf6;
+  --cv-primary-soft: #dcebe6;
+  --cv-primary-glow: rgba(28, 80, 80, 0.16);
 
   /* Destaque vivo: Terracota Alegre */
-  --cv-accent: #bc4b28;
-  --cv-accent-hover: #a23e1e;
-  --cv-accent-pressed: #8c3418;
-  --cv-accent-ink: #fffdf9;
-  --cv-accent-soft: rgba(188, 75, 40, 0.11);
+  --cv-accent: #c8ee57;
+  --cv-accent-hover: #b6df3e;
+  --cv-accent-pressed: #a4ce2c;
+  --cv-accent-ink: #142629;
+  --cv-accent-soft: #e9f5c6;
 
   /* Semânticas acessíveis (AA) */
-  --cv-success: #2a6f4e;
-  --cv-success-ink: #1e563b;
-  --cv-success-soft: rgba(42, 111, 78, 0.12);
+  --cv-success: #267a5c;
+  --cv-success-ink: #176347;
+  --cv-success-soft: #dcefe5;
 
-  --cv-warning: #b26a12;
-  --cv-warning-ink: #854d09;
-  --cv-warning-soft: rgba(178, 106, 18, 0.13);
+  --cv-warning: #a56613;
+  --cv-warning-ink: #80500c;
+  --cv-warning-soft: #f8edcf;
 
-  --cv-danger: #b83b3b;
-  --cv-danger-ink: #8f2626;
-  --cv-danger-soft: rgba(184, 59, 59, 0.11);
+  --cv-danger: #c24c47;
+  --cv-danger-ink: #a53432;
+  --cv-danger-soft: #fae4df;
 
-  --cv-info: #2e5e8a;
-  --cv-info-ink: #22476a;
-  --cv-info-soft: rgba(46, 94, 138, 0.11);
+  --cv-info: #3976a5;
+  --cv-info-ink: #285d87;
+  --cv-info-soft: #dcecf4;
+
+  --cv-focus-ink: #fffefa;
+  --cv-focus-kicker: #e7c1a9;
+  --cv-focus-muted: rgba(255, 254, 250, 0.78);
 
   /* ==================== ALIASES DE SISTEMA (--p-*) ==================== */
   --p-bg: var(--cv-bg);
@@ -96,20 +98,20 @@
   --s-10: 64px;
 
   /* ==================== RAIOS ORGÂNICOS ==================== */
-  --r-xs: 8px;
-  --r-sm: 12px;
-  --r-md: 16px;
-  --r-lg: 20px;
-  --r-xl: 26px;
+  --r-xs: 7px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-xl: 24px;
   --r-2xl: 32px;
   --r-full: 9999px;
 
   /* ==================== SOMBRAS TINGIDAS EM CAMADAS ==================== */
-  --sh-sm: 0 1px 2px rgba(34, 31, 27, 0.04), 0 4px 10px rgba(34, 31, 27, 0.03);
-  --sh-md: 0 2px 6px rgba(34, 31, 27, 0.05), 0 12px 26px -6px rgba(34, 31, 27, 0.08);
-  --sh-lg: 0 6px 14px rgba(34, 31, 27, 0.06), 0 20px 38px -10px rgba(34, 31, 27, 0.12);
-  --sh-xl: 0 14px 28px rgba(34, 31, 27, 0.12), 0 6px 12px rgba(34, 31, 27, 0.06);
-  --sh-inset: inset 0 1px 2px rgba(34, 31, 27, 0.06);
+  --sh-sm: 0 1px 2px rgba(32, 40, 33, 0.035), 0 5px 14px rgba(32, 40, 33, 0.035);
+  --sh-md: 0 2px 5px rgba(32, 40, 33, 0.04), 0 12px 24px -8px rgba(32, 40, 33, 0.11);
+  --sh-lg: 0 16px 38px -12px rgba(32, 40, 33, 0.18);
+  --sh-xl: 0 20px 44px -12px rgba(32, 40, 33, 0.2);
+  --sh-inset: inset 0 1px 2px rgba(32, 40, 33, 0.04);
   --cv-rim: none;
 
   /* ==================== MOVIMENTO ==================== */
@@ -175,58 +177,62 @@
 
 /* ==================== PALETA ESCURA (CARVÃO & PERGAMINHO) ==================== */
 [data-theme="dark"] {
-  --cv-bg: #161412;
-  --cv-surface: #201d19;
-  --cv-surface-soft: #28241f;
-  --cv-surface-hover: #322d27;
-  --cv-surface-pressed: #3b352e;
+  --cv-bg: #101b1e;
+  --cv-surface: #172528;
+  --cv-surface-soft: #1e3032;
+  --cv-surface-hover: #294044;
+  --cv-surface-pressed: #344d50;
 
-  --cv-ink: #f2ece1;
-  --cv-ink-muted: #b3aa9e;
-  --cv-ink-subtle: #7e766b;
+  --cv-ink: #edf3ec;
+  --cv-ink-muted: #b4c5c1;
+  --cv-ink-subtle: #91a7a4;
 
-  --cv-border: #36312b;
-  --cv-border-strong: #4a433b;
+  --cv-border: #2b4142;
+  --cv-border-strong: #496264;
 
-  --cv-primary: #6fc0a5;
-  --cv-primary-rgb: 111, 192, 165;
-  --cv-primary-hover: #85ceb5;
-  --cv-primary-pressed: #5aae92;
-  --cv-primary-ink: #10231d;
-  --cv-primary-soft: rgba(111, 192, 165, 0.15);
-  --cv-primary-glow: rgba(111, 192, 165, 0.25);
+  --cv-primary: #a7d4cb;
+  --cv-primary-rgb: 167, 212, 203;
+  --cv-primary-hover: #b8e2d9;
+  --cv-primary-pressed: #8fc3ba;
+  --cv-primary-ink: #142629;
+  --cv-primary-soft: #294241;
+  --cv-primary-glow: rgba(167, 212, 203, 0.2);
 
-  --cv-accent: #ea8a65;
-  --cv-accent-hover: #f19d7c;
-  --cv-accent-pressed: #db7650;
-  --cv-accent-ink: #21120b;
-  --cv-accent-soft: rgba(234, 138, 101, 0.16);
+  --cv-accent: #d5f66b;
+  --cv-accent-hover: #e1ff82;
+  --cv-accent-pressed: #c2e85a;
+  --cv-accent-ink: #172528;
+  --cv-accent-soft: #314025;
 
-  --cv-success: #6ec294;
-  --cv-success-ink: #97dbb5;
-  --cv-success-soft: rgba(110, 194, 148, 0.15);
+  --cv-success: #80d4aa;
+  --cv-success-ink: #a3e5c2;
+  --cv-success-soft: #203d34;
 
-  --cv-warning: #eab056;
-  --cv-warning-ink: #f5c77e;
-  --cv-warning-soft: rgba(234, 176, 86, 0.15);
+  --cv-warning: #f2c56d;
+  --cv-warning-ink: #f5d48e;
+  --cv-warning-soft: #413723;
 
-  --cv-danger: #eb7a72;
-  --cv-danger-ink: #f59d96;
-  --cv-danger-soft: rgba(235, 122, 114, 0.15);
+  --cv-danger: #f08d85;
+  --cv-danger-ink: #ffa9a1;
+  --cv-danger-soft: #482c2c;
 
-  --cv-info: #7eb2e0;
-  --cv-info-ink: #a3caee;
-  --cv-info-soft: rgba(126, 178, 224, 0.15);
+  --cv-info: #8ec7eb;
+  --cv-info-ink: #afd8f2;
+  --cv-info-soft: #243c4a;
 
-  --sh-sm: 0 2px 6px rgba(0, 0, 0, 0.28);
-  --sh-md: 0 10px 24px rgba(0, 0, 0, 0.4);
-  --sh-lg: 0 18px 36px rgba(0, 0, 0, 0.48);
-  --sh-xl: 0 24px 48px rgba(0, 0, 0, 0.56);
-  --sh-inset: inset 0 1px 2px rgba(0, 0, 0, 0.35);
-  --cv-rim: inset 0 1px 0 rgba(255, 248, 236, 0.05);
+  --cv-focus-ink: #18251c;
+  --cv-focus-kicker: #7a4c37;
+  --cv-focus-muted: rgba(24, 37, 28, 0.76);
 
-  --input-bg: #1c1916;
-  --input-border: #4a433b;
+  --sh-sm: 0 1px 2px rgba(0, 0, 0, 0.2), 0 5px 14px rgba(0, 0, 0, 0.12);
+  --sh-md: 0 2px 5px rgba(0, 0, 0, 0.2), 0 12px 24px -8px rgba(0, 0, 0, 0.24);
+  --sh-lg: 0 16px 38px -12px rgba(0, 0, 0, 0.38);
+  --sh-xl: 0 20px 48px -12px rgba(0, 0, 0, 0.48);
+  --sh-inset: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  --cv-rim: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+
+  --input-bg: #172528;
+  --input-border: #496264;
   --input-focus: var(--cv-primary);
 }
 

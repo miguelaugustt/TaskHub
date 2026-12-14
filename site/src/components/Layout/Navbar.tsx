@@ -6,6 +6,8 @@ import { useData } from "../../context/DataContext";
 import { Avatar } from "../Native/Avatar";
 import { BottomSheet } from "../Native/BottomSheet";
 import { ActivityDrawer } from "../CadernoVivo/ActivityDrawer";
+import BrandMark from "../Brand/BrandMark";
+import ThemeIcon from "../Common/ThemeIcon";
 
 interface NavItemDef {
   path: string;
@@ -99,7 +101,7 @@ const Navbar: React.FC = () => {
     return null;
   }
 
-  const onlineDevices = devices.filter((d) => d.connected).length;
+  const activeDevices = devices.filter((d) => d.connected).length;
   const openTasksCount = tasks.filter(
     (t) => t.status !== "concluida" && t.status !== "cancelada",
   ).length;
@@ -121,7 +123,7 @@ const Navbar: React.FC = () => {
 
   const renderBadge = (path: string) => {
     if (path === "/tasks" && openTasksCount > 0) return openTasksCount;
-    if (path === "/devices" && onlineDevices > 0) return onlineDevices;
+    if (path === "/devices" && activeDevices > 0) return activeDevices;
     return undefined;
   };
 
@@ -130,12 +132,7 @@ const Navbar: React.FC = () => {
       {/* Sidebar acolhedora (Desktop >= 992px) */}
       <aside className="cv-sidebar" aria-label="Navegação lateral">
         <NavLink to="/dashboard" className="cv-brand-lockup mb-3">
-          <span className="cv-brand-mark" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M5 4h11a3 3 0 0 1 3 3v13H7a2 2 0 0 1-2-2V4Z" />
-              <path d="m9 11.5 2 2 4-4" />
-            </svg>
-          </span>
+          <BrandMark />
           <div>
             <div className="cv-brand-name">TaskHub</div>
             <div style={{ fontSize: "0.72rem", color: "var(--cv-ink-muted)" }}>
@@ -204,7 +201,7 @@ const Navbar: React.FC = () => {
               aria-label={isDark ? "Ativar modo claro" : "Ativar modo escuro"}
               title={isDark ? "Modo claro" : "Modo escuro"}
             >
-              {isDark ? "☀️" : "🌙"}
+              <ThemeIcon isDark={isDark} />
             </button>
           </div>
 
@@ -221,14 +218,13 @@ const Navbar: React.FC = () => {
             <Avatar
               name={user?.name || user?.email}
               size="sm"
-              status={onlineDevices > 0 ? "online" : "offline"}
             />
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontWeight: 600, fontSize: "0.85rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {user?.name || "Você"}
               </div>
               <div style={{ fontSize: "0.72rem", color: "var(--cv-ink-muted)" }}>
-                {onlineDevices > 0 ? `${onlineDevices} online` : "Modo local"}
+                {activeDevices > 0 ? `${activeDevices} aparelhos na lista` : "Sua conta TaskHub"}
               </div>
             </div>
             <button
@@ -247,12 +243,7 @@ const Navbar: React.FC = () => {
       {/* Topbar Mobile (< 992px) */}
       <header className="cv-mobile-topbar" role="banner">
         <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
-          <span className="cv-brand-mark" style={{ width: "32px", height: "32px" }} aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M5 4h11a3 3 0 0 1 3 3v13H7a2 2 0 0 1-2-2V4Z" />
-              <path d="m9 11.5 2 2 4-4" />
-            </svg>
-          </span>
+          <BrandMark style={{ width: "32px", height: "32px" }} />
           <span className="cv-display" style={{ fontSize: "1.15rem", fontWeight: 600 }}>
             {currentTitle}
           </span>
@@ -273,7 +264,7 @@ const Navbar: React.FC = () => {
             onClick={toggleTheme}
             aria-label={isDark ? "Ativar modo claro" : "Ativar modo escuro"}
           >
-            <span aria-hidden="true">{isDark ? "☀️" : "🌙"}</span>
+            <ThemeIcon isDark={isDark} />
           </button>
         </div>
       </header>
@@ -321,7 +312,7 @@ const Navbar: React.FC = () => {
             <span style={{ display: "flex", alignItems: "center", gap: "10px", fontWeight: 600 }}>
               <IconDevices /> Meus Dispositivos
             </span>
-            <span className="cv-chip cv-chip-primary cv-tabular">{onlineDevices} online</span>
+            <span className="cv-chip cv-chip-primary cv-tabular">{activeDevices} ativos na lista</span>
           </button>
 
           <button

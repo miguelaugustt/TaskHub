@@ -1,6 +1,6 @@
 {
   "name": "taskhub-desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "TaskHub para Windows",
   "author": "Miguel Augusto",
@@ -32,7 +32,8 @@
       "main.cjs",
       "preload.cjs",
       "package.json",
-      "build/icon.png"
+      "build/icon.png",
+      "build/icon.ico"
     ],
     "extraResources": [
       {

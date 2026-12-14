@@ -8,13 +8,17 @@ $androidRoot = Split-Path -Parent $scriptDir
 $repoRoot = Split-Path -Parent $androidRoot
 $res = Join-Path $androidRoot "app\src\main\res"
 $source = Join-Path $repoRoot "site\public\favicon-512.png"
+$foregroundSource = Join-Path $repoRoot "site\public\taskhub-mark-foreground-512.png"
 
 if (-not (Test-Path $source)) {
   throw "Logo não encontrado em $source"
 }
+if (-not (Test-Path $foregroundSource)) {
+  throw "Logo adaptativo não encontrado em $foregroundSource. Rode npm run brand:assets primeiro."
+}
 
-$paper = [System.Drawing.ColorTranslator]::FromHtml("#FAF7F2")
-$charcoal = [System.Drawing.ColorTranslator]::FromHtml("#161412")
+$paper = [System.Drawing.ColorTranslator]::FromHtml("#F6F5EF")
+$charcoal = [System.Drawing.ColorTranslator]::FromHtml("#171C18")
 
 function New-Canvas([int]$w, [int]$h) {
   $bmp = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -77,6 +81,7 @@ function Save-Splash([System.Drawing.Image]$img, [string]$dest, [int]$w, [int]$h
 }
 
 $src = [System.Drawing.Image]::FromFile($source)
+$fgSrc = [System.Drawing.Image]::FromFile($foregroundSource)
 
 # ---- Ícones de launcher (por densidade) ----
 $density = @{ "mdpi" = 48; "hdpi" = 72; "xhdpi" = 96; "xxhdpi" = 144; "xxxhdpi" = 192 }
@@ -89,7 +94,7 @@ foreach ($k in $density.Keys) {
 # ---- Foreground adaptativo (108dp) ----
 $fg = @{ "mdpi" = 108; "hdpi" = 162; "xhdpi" = 216; "xxhdpi" = 324; "xxxhdpi" = 432 }
 foreach ($k in $fg.Keys) {
-  Save-Foreground $src (Join-Path $res "mipmap-$k\ic_launcher_foreground.png") $fg[$k]
+  Save-Foreground $fgSrc (Join-Path $res "mipmap-$k\ic_launcher_foreground.png") $fg[$k]
 }
 
 # ---- Splash screens (mesmas dimensões do template) ----
@@ -113,5 +118,5 @@ foreach ($s in $splashes) {
 # Variante escura (Carvão) para o splash padrão
 Save-Splash $src (Join-Path $res "drawable-night\splash.png") 480 320 $charcoal
 
-$src.Dispose()
+$src.Dispose(); $fgSrc.Dispose()
 Write-Host "Assets Android gerados com sucesso em $res"
