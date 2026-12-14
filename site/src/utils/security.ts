@@ -4,7 +4,7 @@
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const SHELL_META_RE = /[&|;><^%!`$(){}[\]"']/;
-const ALLOWED_SCRIPT_EXTENSIONS = [".bat", ".cmd", ".ps1", ".sh"];
+const ALLOWED_SCRIPT_EXTENSIONS = [".bat", ".cmd", ".ps1"];
 
 function hasControlChars(value: string): boolean {
   for (let i = 0; i < value.length; i++) {

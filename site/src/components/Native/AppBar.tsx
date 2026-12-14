@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 interface AppBarProps {
   title: string;
@@ -14,8 +14,6 @@ export const AppBar: React.FC<AppBarProps> = ({
   actions,
   backHref,
 }) => {
-  const location = useLocation();
-
   const defaultLeading = backHref ? (
     <Link
       to={backHref}

@@ -14,8 +14,24 @@ const ThemeContext = React.createContext<ThemeContextValue | undefined>(
   undefined,
 );
 
+function readStoredTheme(): string | null {
+  try {
+    return localStorage.getItem("darkMode");
+  } catch {
+    return null;
+  }
+}
+
+function storeTheme(mode: ThemeMode): void {
+  try {
+    localStorage.setItem("darkMode", mode === "dark" ? "true" : "false");
+  } catch {
+    // Armazenamento indisponível: o tema continua valendo nesta sessão.
+  }
+}
+
 function getInitialTheme(): ThemeMode {
-  const saved = localStorage.getItem("darkMode");
+  const saved = readStoredTheme();
   if (saved === "true") return "dark";
   if (saved === "false") return "light";
   if (
@@ -49,14 +65,14 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const setTheme = React.useCallback((mode: ThemeMode) => {
     setThemeState(mode);
-    localStorage.setItem("darkMode", mode === "dark" ? "true" : "false");
+    storeTheme(mode);
     applyThemeToDocument(mode);
   }, []);
 
   const toggleTheme = React.useCallback(() => {
     setThemeState((prev) => {
       const next: ThemeMode = prev === "dark" ? "light" : "dark";
-      localStorage.setItem("darkMode", next === "dark" ? "true" : "false");
+      storeTheme(next);
       applyThemeToDocument(next);
       return next;
     });

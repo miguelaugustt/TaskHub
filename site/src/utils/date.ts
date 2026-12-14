@@ -40,17 +40,18 @@ export function isDateOverdue(dateStr?: string | null): boolean {
 }
 
 /**
- * Verifica se uma tarefa está atrasada considerando data e hora de vencimento.
- * Par a tarefa sem dueTime, usa apenas a data (meia-noite).
+ * Retorna o instante de vencimento de uma tarefa (timestamp em ms).
+ * - Com hora: data + hora locais.
+ * - Sem hora: fim do dia local (23:59:59.999), para que uma tarefa "para hoje"
+ *   não seja considerada atrasada logo após a meia-noite.
  */
-export function isTaskOverdue(
+export function getTaskDueTimestamp(
   dateStr?: string | null,
   timeStr?: string | null,
-): boolean {
+): number | null {
   const date = parseLocalDate(dateStr);
-  if (!date) return false;
+  if (!date) return null;
 
-  // Se tem hora de vencimento, combina data e hora
   if (timeStr) {
     const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(timeStr.trim());
     if (timeMatch) {
@@ -58,12 +59,26 @@ export function isTaskOverdue(
       const minutes = Number(timeMatch[2]);
       if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
         date.setHours(hours, minutes, 0, 0);
+        return date.getTime();
       }
     }
   }
-  // Se não tem dueTime, o parseLocalDate já definiu para meia-noite
 
-  return date.getTime() < Date.now();
+  date.setHours(23, 59, 59, 999);
+  return date.getTime();
+}
+
+/**
+ * Verifica se uma tarefa está atrasada considerando data e hora de vencimento.
+ * Sem dueTime, o prazo vale até o fim do dia local.
+ */
+export function isTaskOverdue(
+  dateStr?: string | null,
+  timeStr?: string | null,
+): boolean {
+  const due = getTaskDueTimestamp(dateStr, timeStr);
+  if (due === null) return false;
+  return due < Date.now();
 }
 
 export function formatRelativeTime(dateStr?: string | null): string {

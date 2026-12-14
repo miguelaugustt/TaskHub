@@ -1,3 +1,5 @@
+import { notifyNative } from "./nativeMobile";
+
 export interface DesktopAutomationRequest {
   id: string;
   filePath: string;
@@ -47,7 +49,6 @@ export async function showDesktopNotification(
   if (bridge?.showNotification) return bridge.showNotification({ title, body });
 
   // Android/APK: cai para notificação nativa do sistema.
-  const { notifyNative } = await import("./nativeMobile");
   const delivered = await notifyNative(title, body);
   return delivered ? { success: true } : null;
 }

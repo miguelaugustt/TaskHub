@@ -1,6 +1,5 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { FaTimes } from "react-icons/fa";
 
 export interface DropdownItem {
   label: string;
@@ -49,7 +48,6 @@ export const Dropdown: React.FC<DropdownProps> = ({
     }
   };
 
-  const openDropdown = () => setIsOpen(true);
   const closeDropdown = () => setIsOpen(false);
 
   const handleItemClick = (item: DropdownItem) => {

@@ -41,7 +41,7 @@
   width: 100%;
   max-width: 1160px;
   margin: 0 auto;
-  padding: 20px 16px 96px;
+  padding: 20px 16px calc(96px + env(safe-area-inset-bottom));
 }
 
 .cv-footer {
@@ -173,8 +173,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 60px;
-  padding: 0 16px;
+  height: calc(60px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 16px 0;
   background: var(--cv-surface);
   border-bottom: 1px solid var(--cv-border);
 }

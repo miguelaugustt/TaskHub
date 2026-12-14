@@ -87,7 +87,7 @@ const TasksPage: React.FC = () => {
           !q ||
           t.title.toLowerCase().includes(q) ||
           (t.description?.toLowerCase().includes(q) ?? false) ||
-          t.category.toLowerCase().includes(q);
+          (t.category || "").toLowerCase().includes(q);
         const matchStatus = filterStatus === "todos" || t.status === filterStatus;
         const matchPriority = filterPriority === "todas" || t.priority === filterPriority;
         const matchCategory = filterCategory === "todas" || t.category === filterCategory;

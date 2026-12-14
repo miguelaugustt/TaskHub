@@ -269,7 +269,7 @@ function initialWindowOptions() {
     minWidth: 900,
     minHeight: 620,
     show: false,
-    backgroundColor: "#0b1736",
+    backgroundColor: "#faf7f2",
     title: "TaskHub",
     autoHideMenuBar: true,
     paintWhenInitiallyHidden: true,
@@ -617,7 +617,12 @@ function isTrustedRenderer(event) {
 }
 
 function registerNotificationIpc() {
-  ipcMain.handle("taskhub:show-notification", (event, { title, body }) => {
+  ipcMain.handle("taskhub:show-notification", (event, payload) => {
+    if (!isTrustedRenderer(event)) {
+      return { success: false };
+    }
+    const title = typeof payload?.title === "string" ? payload.title : "";
+    const body = typeof payload?.body === "string" ? payload.body : "";
     showNotification(title, body);
     return { success: true };
   });

@@ -1,8 +1,6 @@
 /* TaskHub - Native Component Styles v2.1
    Native app components replacing Bootstrap patterns */
 
-@import url("https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
-
 /* ==================== RESET & BASE ==================== */
 * {
   box-sizing: border-box;
@@ -1413,7 +1411,7 @@ body {
   }
 
   .th-tab-bar {
-    height: 56px + env(safe-area-inset-bottom);
+    height: calc(56px + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
   }
 

@@ -20,6 +20,7 @@
 
   /* Primária: Verde-Sálvia Profundo */
   --cv-primary: #235347;
+  --cv-primary-rgb: 35, 83, 71;
   --cv-primary-hover: #1b4238;
   --cv-primary-pressed: #15352d;
   --cv-primary-ink: #fffdf9;
@@ -188,6 +189,7 @@
   --cv-border-strong: #4a433b;
 
   --cv-primary: #6fc0a5;
+  --cv-primary-rgb: 111, 192, 165;
   --cv-primary-hover: #85ceb5;
   --cv-primary-pressed: #5aae92;
   --cv-primary-ink: #10231d;
@@ -249,7 +251,7 @@
   --bs-tertiary-bg: var(--p-surface-elevated);
   --bs-secondary-color: var(--p-muted);
   --bs-primary: var(--cv-primary);
-  --bs-primary-rgb: 35, 83, 71;
+  --bs-primary-rgb: var(--cv-primary-rgb);
   --bs-success: var(--p-success);
   --bs-warning: var(--p-warning);
   --bs-danger: var(--p-danger);

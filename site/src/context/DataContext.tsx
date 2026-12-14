@@ -8,7 +8,7 @@ import type {
   UserPreferences,
 } from "../types";
 import { useAuth } from "./AuthContext";
-import { isTaskOverdue } from "../utils/date";
+import { getTaskDueTimestamp, isTaskOverdue } from "../utils/date";
 import {
   generateId,
   safeJsonParse,
@@ -89,13 +89,21 @@ function createEmptyData(): PersistedUserData {
 
 function normalizeTaskOverdueStatus(tasks: Task[]): Task[] {
   return tasks.map((task) => {
-    if (
-      task.status !== "concluida" &&
-      task.status !== "cancelada" &&
-      task.dueDate &&
-      isTaskOverdue(task.dueDate, task.dueTime)
-    ) {
+    if (task.status === "concluida" || task.status === "cancelada") {
+      return task;
+    }
+
+    const overdue = Boolean(
+      task.dueDate && isTaskOverdue(task.dueDate, task.dueTime),
+    );
+
+    // Promove para atrasada quando o prazo passou…
+    if (overdue && task.status !== "atrasada") {
       return { ...task, status: "atrasada" };
+    }
+    // …e volta para pendente se o prazo foi remarcado para o futuro.
+    if (!overdue && task.status === "atrasada") {
+      return { ...task, status: "pendente" };
     }
     return task;
   });
@@ -113,10 +121,12 @@ function isValidPersistedData(v: unknown): v is PersistedUserData {
 
 const AUTOMATION_RUN_GUARD_KEY = "taskhub_automation_runs_v1";
 const AUTOMATION_RUN_GUARD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const TASK_ALARM_GUARD_KEY = "taskhub_task_alarms_v2";
+const TASK_ALARM_GUARD_TTL_MS = 24 * 60 * 60 * 1000;
 
-function loadAutomationRunGuard(): Record<string, number> {
+function loadGuard(key: string, ttlMs: number): Record<string, number> {
   try {
-    const raw = localStorage.getItem(AUTOMATION_RUN_GUARD_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return {};
@@ -125,7 +135,7 @@ function loadAutomationRunGuard(): Record<string, number> {
       ([, value]) =>
         typeof value === "number" &&
         Number.isFinite(value) &&
-        now - value < AUTOMATION_RUN_GUARD_TTL_MS,
+        now - value < ttlMs,
     );
     return Object.fromEntries(entries) as Record<string, number>;
   } catch {
@@ -133,16 +143,36 @@ function loadAutomationRunGuard(): Record<string, number> {
   }
 }
 
-function saveAutomationRunGuard(guard: Record<string, number>): void {
+function saveGuard(
+  key: string,
+  guard: Record<string, number>,
+  ttlMs: number,
+): void {
   try {
-    const cutoff = Date.now() - AUTOMATION_RUN_GUARD_TTL_MS;
-    for (const key of Object.keys(guard)) {
-      if (guard[key] < cutoff) delete guard[key];
+    const cutoff = Date.now() - ttlMs;
+    for (const k of Object.keys(guard)) {
+      if (guard[k] < cutoff) delete guard[k];
     }
-    localStorage.setItem(AUTOMATION_RUN_GUARD_KEY, JSON.stringify(guard));
+    localStorage.setItem(key, JSON.stringify(guard));
   } catch {
     // localStorage indisponível ou sem quota: o guard fica só em memória.
   }
+}
+
+function loadAutomationRunGuard(): Record<string, number> {
+  return loadGuard(AUTOMATION_RUN_GUARD_KEY, AUTOMATION_RUN_GUARD_TTL_MS);
+}
+
+function saveAutomationRunGuard(guard: Record<string, number>): void {
+  saveGuard(AUTOMATION_RUN_GUARD_KEY, guard, AUTOMATION_RUN_GUARD_TTL_MS);
+}
+
+function loadTaskAlarmGuard(): Record<string, number> {
+  return loadGuard(TASK_ALARM_GUARD_KEY, TASK_ALARM_GUARD_TTL_MS);
+}
+
+function saveTaskAlarmGuard(guard: Record<string, number>): void {
+  saveGuard(TASK_ALARM_GUARD_KEY, guard, TASK_ALARM_GUARD_TTL_MS);
 }
 
 const DataContext = React.createContext<DataContextValue | undefined>(
@@ -159,11 +189,15 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [data, setData] = React.useState<PersistedUserData>(() =>
     createEmptyData(),
   );
+  // Usuário cujos dados já foram carregados (evita interagir antes da nuvem
+  // responder e sobrescrever dados remotos com um snapshot vazio).
+  const [loadedUserId, setLoadedUserId] = React.useState<string | null>(null);
 
   // Carrega dados do usuário autenticado (Supabase ou cache local)
   React.useEffect(() => {
     if (!userId) {
       setData(createEmptyData());
+      setLoadedUserId(null);
       return;
     }
 
@@ -171,7 +205,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     const localKey = `taskhub_data_v2_${userId}`;
 
     const loadLocal = () => {
-      const raw = localStorage.getItem(localKey);
+      let raw: string | null = null;
+      try {
+        raw = localStorage.getItem(localKey);
+      } catch {
+        raw = null;
+      }
       const parsed = safeJsonParse<PersistedUserData>(
         raw,
         isValidPersistedData,
@@ -191,15 +230,31 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
         });
       } else {
         const empty = createEmptyData();
-        localStorage.setItem(localKey, JSON.stringify(empty));
+        try {
+          localStorage.setItem(localKey, JSON.stringify(empty));
+        } catch {
+          // Sem localStorage: segue apenas em memória.
+        }
         setData(empty);
       }
+      setLoadedUserId(userId);
     };
 
     if (isSupabaseConfigured) {
+      // Se a nuvem demorar demais (rede lenta/offline sem rejeição), usa o
+      // cache local para o app não ficar preso no carregamento.
+      let settled = false;
+      const fallbackTimer = window.setTimeout(() => {
+        if (!active || settled) return;
+        settled = true;
+        loadLocal();
+      }, 8000);
+
       loadUserData(userId)
         .then((snapshot) => {
-          if (!active) return;
+          if (!active || settled) return;
+          settled = true;
+          window.clearTimeout(fallbackTimer);
           if (!snapshot) {
             loadLocal();
             return;
@@ -214,14 +269,19 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
             },
             syncHistory: snapshot.syncHistory,
           });
+          setLoadedUserId(userId);
         })
         .catch((error: unknown) => {
           console.error("Falha ao carregar dados da nuvem:", error);
-          if (active) loadLocal();
+          if (!active || settled) return;
+          settled = true;
+          window.clearTimeout(fallbackTimer);
+          loadLocal();
         });
 
       return () => {
         active = false;
+        window.clearTimeout(fallbackTimer);
       };
     }
 
@@ -236,7 +296,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
       setData((prev) => {
         const next = updater(prev);
         if (storageKey) {
-          localStorage.setItem(storageKey, JSON.stringify(next));
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(next));
+          } catch {
+            // Quota/armazenamento indisponível: mantém os dados em memória.
+          }
         }
         if (isSupabaseConfigured && userId) {
           queueUserDataSave(userId, next);
@@ -319,7 +383,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
             status: t.status === "concluida"
               ? (t.dueDate && isTaskOverdue(t.dueDate, t.dueTime) ? "atrasada" : "pendente")
               : "concluida",
-            completedAt: t.status === "concluida" ? new Date().toISOString() : undefined,
+            completedAt:
+              t.status === "concluida" ? undefined : new Date().toISOString(),
           };
         }),
       }));
@@ -495,35 +560,50 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     [data.automations, updateAndPersist],
   );
 
-  // Alarme de tarefas próximas: agenda notificação 5 minutos antes do horário
+  // Alarme de tarefas com hora marcada: notifica 5 minutos antes do horário.
+  // Verifica a cada 30 s para disparar mesmo sem alterações nas tarefas.
   React.useEffect(() => {
     if (!user || !data.preferences.notifications) return;
 
-    const now = Date.now();
     const fiveMinutesMs = 5 * 60 * 1000;
+    let cancelled = false;
 
-    const pendingTaskAlarms = data.tasks.filter((t) => {
-      if (t.status === "concluida" || t.status === "cancelada") return false;
-      if (!t.dueDate) return false;
-      const dueDateTime = t.dueTime
-        ? new Date(`${t.dueDate}T${t.dueTime}`).getTime()
-        : new Date(t.dueDate).getTime();
-      const diff = dueDateTime - now;
-      return diff > 0 && diff <= fiveMinutesMs;
-    });
+    const tick = () => {
+      if (cancelled) return;
 
-    if (pendingTaskAlarms.length > 0) {
-      const alarmKey = "taskhub_task_alarms_shown";
-      const lastShown = parseInt(localStorage.getItem(alarmKey) || "0", 10);
-      if (now - lastShown > fiveMinutesMs) {
-        const alarmMessage =
-          pendingTaskAlarms.length === 1
-            ? `A tarefa "${pendingTaskAlarms[0].title}" vence em menos de 5 minutos!`
-            : `${pendingTaskAlarms.length} tarefas vencem em menos de 5 minutos.`;
-        showDesktopNotification("Aviso de Tarefas", alarmMessage);
-        localStorage.setItem(alarmKey, String(now));
+      const now = Date.now();
+      const guard = loadTaskAlarmGuard();
+
+      const upcoming = data.tasks.filter((t) => {
+        if (t.status === "concluida" || t.status === "cancelada") return false;
+        if (!t.dueDate || !t.dueTime) return false;
+        const due = getTaskDueTimestamp(t.dueDate, t.dueTime);
+        if (due === null) return false;
+        const diff = due - now;
+        if (diff <= 0 || diff > fiveMinutesMs) return false;
+        return !guard[`${t.id}:${t.dueDate}T${t.dueTime}`];
+      });
+
+      if (upcoming.length === 0) return;
+
+      for (const task of upcoming) {
+        guard[`${task.id}:${task.dueDate}T${task.dueTime}`] = now;
       }
-    }
+      saveTaskAlarmGuard(guard);
+
+      const alarmMessage =
+        upcoming.length === 1
+          ? `A tarefa "${upcoming[0].title}" vence em menos de 5 minutos!`
+          : `${upcoming.length} tarefas vencem em menos de 5 minutos.`;
+      showDesktopNotification("Aviso de Tarefas", alarmMessage);
+    };
+
+    tick();
+    const timer = window.setInterval(tick, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
   }, [data.tasks, data.preferences.notifications, user]);
 
   // Agendador local: só roda no app Windows e somente com o app aberto.
@@ -573,15 +653,24 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [data.automations, executeAutomation, userId]);
 
-  // Notificação de tarefas atrasadas ao iniciar o PC (quando o app abre)
+  // Notificação de tarefas atrasadas ao iniciar o app — e apenas quando o
+  // conjunto de tarefas atrasadas muda (evita notificar a cada edição).
+  const lastOverdueSignatureRef = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!user || !data.preferences.notifications) return;
 
-    const overdueTasks = data.tasks.filter(
-      (t) => t.status === "atrasada",
-    );
+    const overdueTasks = data.tasks.filter((t) => t.status === "atrasada");
+    const signature = `${user.id}|${overdueTasks
+      .map((t) => `${t.id}:${t.dueDate ?? ""}:${t.dueTime ?? ""}`)
+      .sort()
+      .join("|")}`;
 
-    if (overdueTasks.length === 0) return;
+    if (overdueTasks.length === 0) {
+      lastOverdueSignatureRef.current = signature;
+      return;
+    }
+    if (signature === lastOverdueSignatureRef.current) return;
+    lastOverdueSignatureRef.current = signature;
 
     const taskNames = overdueTasks.map((t) => t.title).join(", ");
     const message =
@@ -716,6 +805,19 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     };
     return JSON.stringify(payload, null, 2);
   }, [data, user]);
+
+  // Aguarda o carregamento inicial (nuvem ou cache) antes de renderizar as
+  // telas: evita o "flash" de dados vazios e impede que uma alteração feita
+  // antes da resposta sobrescreva os dados remotos com um snapshot vazio.
+  if (userId && loadedUserId !== userId) {
+    return (
+      <div className="cv-shell" aria-busy="true">
+        <div className="d-flex justify-content-center align-items-center py-5">
+          <div className="spinner spinner-lg" aria-label="Carregando dados" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <DataContext.Provider

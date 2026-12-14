@@ -219,7 +219,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         );
 
         if (!valid) {
-          const nextCount = (attemptInfo?.count ?? 0) + 1;
+          // Se o bloqueio anterior já expirou, recomeça a contagem.
+          const expiredLockout =
+            Boolean(attemptInfo?.lockedUntil) &&
+            attemptInfo!.lockedUntil <= Date.now();
+          const nextCount = (expiredLockout ? 0 : attemptInfo?.count ?? 0) + 1;
           const lockedUntil =
             nextCount >= MAX_LOGIN_ATTEMPTS ? Date.now() + LOCKOUT_MS : 0;
           sessionStorage.setItem(
