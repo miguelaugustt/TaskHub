@@ -2,7 +2,8 @@
   "name": "taskhub",
   "version": "1.0.0",
   "private": true,
-  "description": "TaskHub - aplicativo Windows Desktop",
+  "type": "module",
+  "description": "TaskHub - aplicativo Windows Desktop, Web e Android",
   "scripts": {
     "dev": "npm --prefix site run dev",
     "build": "npm --prefix site run build",
@@ -13,6 +14,24 @@
     "windows:dev": "npm --prefix windows run dev",
     "windows:start": "npm --prefix windows run start",
     "windows:build": "npm --prefix windows run dist",
-    "windows:smoke": "npm --prefix windows run smoke"
+    "windows:smoke": "npm --prefix windows run smoke",
+    "android:assets": "powershell -ExecutionPolicy Bypass -File android/scripts/generate-assets.ps1",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "npm run android:sync && cap open android",
+    "android:debug": "npm run android:sync && cd android && gradlew.bat assembleDebug",
+    "android:release": "npm run android:sync && cd android && gradlew.bat assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "typescript": "^7.0.2"
   }
 }

@@ -1,8 +1,8 @@
 import React from "react";
-import { Container } from "react-bootstrap";
-import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import ErrorBoundary from "./components/Common/ErrorBoundary";
 import Navbar from "./components/Layout/Navbar";
+import NativeBridge from "./components/Layout/NativeBridge";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { DataProvider } from "./context/DataContext";
 import { ThemeProvider } from "./context/ThemeContext";
@@ -15,7 +15,6 @@ import DashboardPage from "./pages/Dashboard/Dashboard";
 import DevicesPage from "./pages/Devices/Devices";
 import SettingsPage from "./pages/Settings/Settings";
 import TasksPage from "./pages/Tasks/Tasks";
-import { useNavigate } from "react-router-dom";
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -78,14 +77,18 @@ function AuthSync() {
 }
 
 function AppContent() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated } = useAuth();
+  const location = useLocation();
+  const isAuthScreen = location.pathname === "/login" || location.pathname === "/register";
+  const showShellNav = isAuthenticated && !isAuthScreen;
 
   return (
-    <div className="th-app-shell d-flex flex-column min-vh-100">
+    <div className={`cv-shell ${showShellNav ? "has-nav" : ""}`}>
+      <NativeBridge />
       <AuthSync />
       <Navbar />
-      <main className="flex-grow-1 th-main">
-        <Container className="py-4">
+      <div className="cv-shell-body">
+        <main className={isAuthScreen ? "" : "cv-main"}>
           <Routes>
             <Route
               path="/login"
@@ -173,15 +176,16 @@ function AppContent() {
               }
             />
           </Routes>
-        </Container>
-      </main>
+        </main>
 
-      <footer className="th-footer text-center py-3 mt-auto">
-        <small className="text-muted">
-          &copy; {new Date().getFullYear()} TaskHub &bull; Gerenciador
-          Inteligente de Tarefas e Automações
-        </small>
-      </footer>
+        {!isAuthScreen && (
+          <footer className="cv-footer mt-auto">
+            <small>
+              &copy; {new Date().getFullYear()} TaskHub · Produtividade calorosa e automações locais
+            </small>
+          </footer>
+        )}
+      </div>
     </div>
   );
 }

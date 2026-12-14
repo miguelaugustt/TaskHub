@@ -1,29 +1,4 @@
 import React from "react";
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Col,
-  Form,
-  InputGroup,
-  ListGroup,
-  Modal,
-  Row,
-} from "react-bootstrap";
-import {
-  FaBell,
-  FaCloud,
-  FaDownload,
-  FaEye,
-  FaEyeSlash,
-  FaMoon,
-  FaPalette,
-  FaPowerOff,
-  FaShieldAlt,
-  FaSun,
-  FaSyncAlt,
-} from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useData } from "../../context/DataContext";
@@ -31,18 +6,25 @@ import { useTheme } from "../../context/ThemeContext";
 import { useToast } from "../../context/ToastContext";
 import { formatLocalDate, formatRelativeTime } from "../../utils/date";
 import type { UserPreferences } from "../../types";
+import { Button } from "../../components/Native/Button";
+import { Input } from "../../components/Native/Input";
+import { Select } from "../../components/Native/Select";
+import { Switch } from "../../components/Native/Switch";
+import { Modal } from "../../components/Native/Modal";
+import ActivityDrawer from "../../components/CadernoVivo/ActivityDrawer";
+
+const SETTINGS_TABS = [
+  { id: "general" as const, name: "Geral" },
+  { id: "appearance" as const, name: "Aparência" },
+  { id: "security" as const, name: "Segurança" },
+  { id: "sync" as const, name: "Sincronização" },
+  { id: "account" as const, name: "Conta" },
+];
 
 const SettingsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, isCloudMode, updateProfile, changePassword, deleteAccount } =
-    useAuth();
-  const {
-    preferences,
-    syncHistory,
-    updatePreferences,
-    triggerSync,
-    exportUserData,
-  } = useData();
+  const { user, isCloudMode, updateProfile, changePassword, deleteAccount } = useAuth();
+  const { preferences, syncHistory, updatePreferences, triggerSync, exportUserData } = useData();
   const { isDark, setTheme } = useTheme();
   const { showToast } = useToast();
 
@@ -50,29 +32,19 @@ const SettingsPage: React.FC = () => {
     "general" | "appearance" | "security" | "sync" | "account"
   >("general");
 
-  // Segurança - Alteração de senha
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [showPasswords, setShowPasswords] = React.useState(false);
   const [isChangingPassword, setIsChangingPassword] = React.useState(false);
 
-  // Conta
   const [profileName, setProfileName] = React.useState(user?.name || "");
   const [deleteModalOpen, setDeleteModalOpen] = React.useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = React.useState(false);
-  const [historyModalOpen, setHistoryModalOpen] = React.useState(false);
+  const [historyDrawerOpen, setHistoryDrawerOpen] = React.useState(false);
 
   React.useEffect(() => {
     setProfileName(user?.name || "");
   }, [user?.name]);
-
-  const tabs = [
-    { id: "general" as const, name: "Geral", icon: FaBell },
-    { id: "appearance" as const, name: "Aparência", icon: FaPalette },
-    { id: "security" as const, name: "Segurança", icon: FaShieldAlt },
-    { id: "sync" as const, name: "Sincronização", icon: FaCloud },
-    { id: "account" as const, name: "Conta", icon: FaPowerOff },
-  ];
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,12 +53,9 @@ const SettingsPage: React.FC = () => {
       await changePassword(currentPassword, newPassword);
       setCurrentPassword("");
       setNewPassword("");
-      showToast("Senha atualizada com segurança!", "success");
+      showToast("Senha atualizada com segurança.", "success");
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "Erro ao atualizar senha.",
-        "danger",
-      );
+      showToast(err instanceof Error ? err.message : "Erro ao atualizar senha.", "danger");
     } finally {
       setIsChangingPassword(false);
     }
@@ -96,22 +65,15 @@ const SettingsPage: React.FC = () => {
     e.preventDefault();
     try {
       updateProfile(profileName);
-      showToast("Perfil atualizado!", "success");
+      showToast("Nome atualizado no seu caderno.", "success");
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "Erro ao salvar perfil.",
-        "warning",
-      );
+      showToast(err instanceof Error ? err.message : "Erro ao salvar perfil.", "warning");
     }
   };
 
   const handleSyncNow = () => {
     const log = triggerSync();
-    showToast(
-      log.summary,
-      log.status === "success" ? "success" : "warning",
-      "Sincronização",
-    );
+    showToast(log.summary, log.status === "success" ? "success" : "warning", "Sincronização");
   };
 
   const handleExport = () => {
@@ -125,7 +87,7 @@ const SettingsPage: React.FC = () => {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    showToast("Backup JSON exportado com sucesso.", "success");
+    showToast("Backup JSON exportado.", "success");
   };
 
   const handleDeleteAccount = async () => {
@@ -146,450 +108,419 @@ const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="animate-fade-in-down">
-      <div className="mb-4">
-        <h1 className="page-title mb-1">Configurações</h1>
-        <p className="page-subtitle mb-0">
-          Personalize aparência, preferências regionais, segurança e
-          sincronização
+    <section className="animate-fade-in-down" aria-labelledby="settings-title">
+      <header className="mb-4">
+        <h1 id="settings-title" className="page-title">
+          Configurações
+        </h1>
+        <p className="page-subtitle mt-1">
+          Ajuste idioma, aparência, segurança e sincronização do seu jeito
         </p>
+      </header>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+          gap: "20px",
+          alignItems: "start",
+        }}
+      >
+        {/* Navegação das abas */}
+        <nav
+          aria-label="Seções de configuração"
+          className="th-card p-2"
+          style={{ maxWidth: "280px", display: "flex", flexDirection: "column", gap: "4px" }}
+        >
+          {SETTINGS_TABS.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`cv-nav-link ${active ? "active" : ""}`}
+                style={{ border: "none", background: active ? undefined : "transparent", width: "100%", textAlign: "left", cursor: "pointer" }}
+              >
+                {tab.name}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Painel de conteúdo */}
+        <div className="th-card p-4" style={{ gridColumn: "span 2", maxWidth: "68ch" }}>
+          {activeTab === "general" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+              <h2 className="cv-display mb-0" style={{ fontSize: "1.3rem" }}>
+                Configurações Gerais
+              </h2>
+
+              <div>
+                <label className="d-block fw-semibold small mb-1">Idioma</label>
+                <Select
+                  options={[
+                    { value: "pt-BR", label: "Português (Brasil)" },
+                    { value: "en-US", label: "English (US)" },
+                    { value: "es-ES", label: "Español" },
+                  ]}
+                  value={preferences.language}
+                  onChange={(e) => {
+                    updatePreferences({
+                      language: e.target.value as UserPreferences["language"],
+                    });
+                    showToast("Preferência de idioma salva.", "success");
+                  }}
+                  fullWidth
+                />
+              </div>
+
+              <div>
+                <label className="d-block fw-semibold small mb-1">Fuso horário</label>
+                <Select
+                  options={[
+                    { value: "America/Sao_Paulo", label: "America/Sao_Paulo (GMT-3)" },
+                    { value: "UTC", label: "UTC" },
+                    { value: "Europe/London", label: "Europe/London" },
+                  ]}
+                  value={preferences.timezone}
+                  onChange={(e) => {
+                    updatePreferences({ timezone: e.target.value });
+                    showToast("Fuso horário atualizado.", "success");
+                  }}
+                  fullWidth
+                />
+              </div>
+
+              <div>
+                <label className="d-block fw-semibold small mb-1">Formato de data</label>
+                <Select
+                  options={[
+                    { value: "dd/MM/yyyy", label: "dd/MM/yyyy" },
+                    { value: "MM/dd/yyyy", label: "MM/dd/yyyy" },
+                    { value: "yyyy-MM-dd", label: "yyyy-MM-dd" },
+                  ]}
+                  value={preferences.dateFormat}
+                  onChange={(e) => {
+                    updatePreferences({
+                      dateFormat: e.target.value as UserPreferences["dateFormat"],
+                    });
+                    showToast("Formato de data salvo.", "success");
+                  }}
+                  fullWidth
+                />
+              </div>
+
+              <div>
+                <label className="d-block fw-semibold small mb-1">Formato de hora</label>
+                <Select
+                  options={[
+                    { value: "24h", label: "24 horas" },
+                    { value: "12h", label: "12 horas (AM/PM)" },
+                  ]}
+                  value={preferences.timeFormat}
+                  onChange={(e) => {
+                    updatePreferences({
+                      timeFormat: e.target.value as UserPreferences["timeFormat"],
+                    });
+                    showToast("Formato de hora salvo.", "success");
+                  }}
+                  fullWidth
+                />
+              </div>
+
+              <label className="d-flex align-items-center gap-2 cursor-pointer mb-0 small">
+                <Switch
+                  checked={preferences.notifications}
+                  onChange={(e) => updatePreferences({ notifications: e.target.checked })}
+                />
+                Exibir notificações de tarefas e automações
+              </label>
+            </div>
+          )}
+
+          {activeTab === "appearance" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+              <h2 className="cv-display mb-0" style={{ fontSize: "1.3rem" }}>
+                Aparência
+              </h2>
+              <p className="text-muted small mb-0">
+                Escolha o ambiente que deixa sua leitura mais descansada. A troca é salva automaticamente.
+              </p>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "14px" }}>
+                <button
+                  type="button"
+                  onClick={() => setTheme("light")}
+                  className="th-card p-3"
+                  style={{
+                    textAlign: "left",
+                    cursor: "pointer",
+                    background: "#FAF7F2",
+                    color: "#221F1B",
+                    borderColor: !isDark ? "var(--cv-primary)" : "#E6DDD0",
+                    borderWidth: !isDark ? "2px" : "1px",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px" }}>
+                    <span className="fw-bold">☀️ Claro · Papel & Linho</span>
+                    {!isDark && <span className="cv-chip cv-chip-primary">Ativo</span>}
+                  </div>
+                  <div style={{ height: "42px", borderRadius: "10px", background: "#FFFDF9", border: "1px solid #E6DDD0", padding: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#235347" }} />
+                    <span style={{ width: "60%", height: "8px", borderRadius: "99px", background: "#E6DDD0" }} />
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTheme("dark")}
+                  className="th-card p-3"
+                  style={{
+                    textAlign: "left",
+                    cursor: "pointer",
+                    background: "#161412",
+                    color: "#F2ECE1",
+                    borderColor: isDark ? "var(--cv-primary)" : "#36312B",
+                    borderWidth: isDark ? "2px" : "1px",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px" }}>
+                    <span className="fw-bold">🌙 Escuro · Carvão</span>
+                    {isDark && <span className="cv-chip cv-chip-primary">Ativo</span>}
+                  </div>
+                  <div style={{ height: "42px", borderRadius: "10px", background: "#201D19", border: "1px solid #36312B", padding: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#6FC0A5" }} />
+                    <span style={{ width: "60%", height: "8px", borderRadius: "99px", background: "#36312B" }} />
+                  </div>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "security" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+              <h2 className="cv-display mb-0" style={{ fontSize: "1.3rem" }}>
+                Segurança
+              </h2>
+
+              <form onSubmit={handlePasswordSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                <div>
+                  <label className="d-block fw-semibold small mb-1">Senha atual</label>
+                  <Input
+                    type={showPasswords ? "text" : "password"}
+                    placeholder="Digite sua senha atual"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    required
+                    fullWidth
+                  />
+                </div>
+                <div>
+                  <label className="d-block fw-semibold small mb-1">Nova senha</label>
+                  <Input
+                    type={showPasswords ? "text" : "password"}
+                    placeholder="Mínimo 8 caracteres, letras e números"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    fullWidth
+                  />
+                </div>
+                <label className="d-flex align-items-center gap-2 cursor-pointer small">
+                  <input
+                    type="checkbox"
+                    checked={showPasswords}
+                    onChange={(e) => setShowPasswords(e.target.checked)}
+                  />
+                  Mostrar senhas enquanto digito
+                </label>
+                <Button type="submit" variant="primary" size="md" disabled={isChangingPassword}>
+                  {isChangingPassword ? "Atualizando..." : "Atualizar senha"}
+                </Button>
+              </form>
+
+              <div
+                className="p-3"
+                style={{
+                  borderRadius: "var(--r-md)",
+                  background: "var(--cv-surface-soft)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "12px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div>
+                  <div className="fw-semibold">Autenticação em duas etapas (2FA)</div>
+                  <small className="text-muted">
+                    Proteção extra ao parear novos dispositivos.
+                  </small>
+                </div>
+                <Button
+                  variant={preferences.twoFactorEnabled ? "primary" : "outline"}
+                  size="sm"
+                  onClick={() => {
+                    const next = !preferences.twoFactorEnabled;
+                    updatePreferences({ twoFactorEnabled: next });
+                    showToast(
+                      next ? "2FA ativado para sua conta." : "2FA desativado.",
+                      next ? "success" : "info",
+                    );
+                  }}
+                >
+                  {preferences.twoFactorEnabled ? "Ativado" : "Ativar"}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "sync" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+              <h2 className="cv-display mb-0" style={{ fontSize: "1.3rem" }}>
+                Sincronização
+              </h2>
+
+              <label className="d-flex align-items-center gap-2 cursor-pointer small">
+                <Switch
+                  checked={preferences.autoSync}
+                  onChange={(e) => updatePreferences({ autoSync: e.target.checked })}
+                />
+                Sincronizar automaticamente quando houver conexão
+              </label>
+
+              <div>
+                <label className="d-block fw-semibold small mb-1">Frequência</label>
+                <Select
+                  options={[
+                    { value: "5", label: "A cada 5 minutos" },
+                    { value: "15", label: "A cada 15 minutos" },
+                    { value: "30", label: "A cada 30 minutos" },
+                    { value: "60", label: "A cada hora" },
+                    { value: "0", label: "Apenas manualmente" },
+                  ]}
+                  value={preferences.syncIntervalMinutes.toString()}
+                  onChange={(e) =>
+                    updatePreferences({ syncIntervalMinutes: Number(e.target.value) })
+                  }
+                  fullWidth
+                />
+              </div>
+
+              <div className="small text-muted">
+                Última sincronização:{" "}
+                <strong style={{ color: "var(--cv-ink)" }}>
+                  {formatRelativeTime(preferences.lastSyncAt)}
+                </strong>
+              </div>
+
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <Button variant="primary" size="md" onClick={handleSyncNow}>
+                  Sincronizar agora
+                </Button>
+                <Button
+                  variant="outline"
+                  size="md"
+                  onClick={() => setHistoryDrawerOpen(true)}
+                >
+                  Ver histórico ({syncHistory.length})
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "account" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+              <h2 className="cv-display mb-0" style={{ fontSize: "1.3rem" }}>
+                Conta
+              </h2>
+
+              <form onSubmit={handleSaveProfile} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                <div>
+                  <label className="d-block fw-semibold small mb-1">Nome completo</label>
+                  <Input
+                    value={profileName}
+                    onChange={(e) => setProfileName(e.target.value)}
+                    maxLength={80}
+                    required
+                    fullWidth
+                  />
+                </div>
+                <div>
+                  <label className="d-block fw-semibold small mb-1">E-mail</label>
+                  <Input type="email" value={user?.email || ""} disabled fullWidth />
+                </div>
+                <div className="small text-muted">
+                  Membro desde {formatLocalDate(user?.createdAt, preferences.dateFormat)}
+                </div>
+                <Button type="submit" variant="primary" size="md">
+                  Salvar nome
+                </Button>
+              </form>
+
+              <div
+                className="p-3 small"
+                style={{
+                  background: "var(--cv-info-soft)",
+                  color: "var(--cv-info-ink)",
+                  borderRadius: "var(--r-md)",
+                }}
+              >
+                <strong>TaskHub:</strong>{" "}
+                {isCloudMode
+                  ? "Dados sincronizados com Supabase e protegidos por Row Level Security (RLS)."
+                  : "Modo local: dados salvos neste aparelho com senha protegida por PBKDF2."}
+              </div>
+
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <Button variant="outline" size="md" onClick={handleExport}>
+                  Exportar backup (JSON)
+                </Button>
+                <Button variant="danger" size="md" onClick={() => setDeleteModalOpen(true)}>
+                  Excluir conta
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      <Row className="g-4">
-        <Col xs={12} md={3}>
-          <div className="d-flex flex-column gap-2">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <Button
-                  key={tab.id}
-                  variant={
-                    activeTab === tab.id ? "primary" : "outline-secondary"
-                  }
-                  onClick={() => setActiveTab(tab.id)}
-                  className="d-flex align-items-center justify-content-start gap-2"
-                >
-                  <Icon />
-                  {tab.name}
-                </Button>
-              );
-            })}
-          </div>
-        </Col>
-
-        <Col xs={12} md={9}>
-          <Card>
-            <Card.Body className="p-4">
-              {activeTab === "general" && (
-                <>
-                  <h4 className="mb-4">Configurações Gerais</h4>
-
-                  <Row className="g-3 mb-4">
-                    <Col sm={6}>
-                      <Form.Group controlId="prefLanguage">
-                        <Form.Label>Idioma</Form.Label>
-                        <Form.Select
-                          value={preferences.language}
-                          onChange={(e) => {
-                            updatePreferences({
-                              language: e.target
-                                .value as UserPreferences["language"],
-                            });
-                            showToast(
-                              "Preferência de idioma salva.",
-                              "success",
-                            );
-                          }}
-                        >
-                          <option value="pt-BR">Português (Brasil)</option>
-                          <option value="en-US">English (US)</option>
-                          <option value="es-ES">Español</option>
-                        </Form.Select>
-                      </Form.Group>
-                    </Col>
-
-                    <Col sm={6}>
-                      <Form.Group controlId="prefTimezone">
-                        <Form.Label>Fuso horário</Form.Label>
-                        <Form.Select
-                          value={preferences.timezone}
-                          onChange={(e) => {
-                            updatePreferences({ timezone: e.target.value });
-                            showToast("Fuso horário atualizado.", "success");
-                          }}
-                        >
-                          <option value="America/Sao_Paulo">
-                            America/Sao_Paulo (GMT-3)
-                          </option>
-                          <option value="UTC">UTC</option>
-                          <option value="Europe/London">Europe/London</option>
-                        </Form.Select>
-                      </Form.Group>
-                    </Col>
-                  </Row>
-
-                  <Row className="g-3 mb-4">
-                    <Col sm={6}>
-                      <Form.Group controlId="prefDateFormat">
-                        <Form.Label>Formato de data</Form.Label>
-                        <Form.Select
-                          value={preferences.dateFormat}
-                          onChange={(e) => {
-                            updatePreferences({
-                              dateFormat: e.target
-                                .value as UserPreferences["dateFormat"],
-                            });
-                            showToast("Formato de data salvo.", "success");
-                          }}
-                        >
-                          <option value="dd/MM/yyyy">dd/MM/yyyy</option>
-                          <option value="MM/dd/yyyy">MM/dd/yyyy</option>
-                          <option value="yyyy-MM-dd">yyyy-MM-dd</option>
-                        </Form.Select>
-                      </Form.Group>
-                    </Col>
-
-                    <Col sm={6}>
-                      <Form.Group controlId="prefTimeFormat">
-                        <Form.Label>Formato de hora</Form.Label>
-                        <Form.Select
-                          value={preferences.timeFormat}
-                          onChange={(e) => {
-                            updatePreferences({
-                              timeFormat: e.target
-                                .value as UserPreferences["timeFormat"],
-                            });
-                            showToast("Formato de hora salvo.", "success");
-                          }}
-                        >
-                          <option value="24h">24 horas</option>
-                          <option value="12h">12 horas (AM/PM)</option>
-                        </Form.Select>
-                      </Form.Group>
-                    </Col>
-                  </Row>
-
-                  <Form.Check
-                    type="switch"
-                    id="prefNotifications"
-                    label="Exibir notificações de tarefas e automações"
-                    checked={preferences.notifications}
-                    onChange={(e) =>
-                      updatePreferences({ notifications: e.target.checked })
-                    }
-                  />
-                </>
-              )}
-
-              {activeTab === "appearance" && (
-                <>
-                  <h4 className="mb-4">Aparência</h4>
-                  <Form.Group className="mb-4">
-                    <Form.Label>Tema da interface</Form.Label>
-                    <div className="d-flex gap-3">
-                      <Button
-                        variant={!isDark ? "primary" : "outline-secondary"}
-                        onClick={() => setTheme("light")}
-                        className="flex-grow-1 d-flex align-items-center justify-content-center gap-2 py-2"
-                      >
-                        <FaSun /> Claro
-                      </Button>
-                      <Button
-                        variant={isDark ? "primary" : "outline-secondary"}
-                        onClick={() => setTheme("dark")}
-                        className="flex-grow-1 d-flex align-items-center justify-content-center gap-2 py-2"
-                      >
-                        <FaMoon /> Escuro
-                      </Button>
-                    </div>
-                  </Form.Group>
-
-                  <Alert variant="info" className="mb-0">
-                    <strong>Tema ativo: </strong>
-                    {isDark ? "Modo Escuro" : "Modo Claro"} (salvo
-                    automaticamente no navegador).
-                  </Alert>
-                </>
-              )}
-
-              {activeTab === "security" && (
-                <>
-                  <h4 className="mb-4">Segurança</h4>
-
-                  <Form onSubmit={handlePasswordSubmit} className="mb-4">
-                    <Form.Group className="mb-3" controlId="currentPassword">
-                      <Form.Label>Senha atual</Form.Label>
-                      <InputGroup>
-                        <Form.Control
-                          type={showPasswords ? "text" : "password"}
-                          placeholder="Digite sua senha atual"
-                          value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)}
-                          required
-                        />
-                        <Button
-                          type="button"
-                          variant="outline-secondary"
-                          onClick={() => setShowPasswords((prev) => !prev)}
-                          aria-label={
-                            showPasswords ? "Ocultar senhas" : "Mostrar senhas"
-                          }
-                        >
-                          {showPasswords ? <FaEyeSlash /> : <FaEye />}
-                        </Button>
-                      </InputGroup>
-                    </Form.Group>
-
-                    <Form.Group className="mb-3" controlId="newPassword">
-                      <Form.Label>Nova senha</Form.Label>
-                      <Form.Control
-                        type={showPasswords ? "text" : "password"}
-                        placeholder="Mínimo 8 caracteres, letras e números"
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        required
-                      />
-                    </Form.Group>
-
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      disabled={isChangingPassword}
-                    >
-                      {isChangingPassword
-                        ? "Atualizando..."
-                        : "Atualizar senha"}
-                    </Button>
-                  </Form>
-
-                  <hr className="my-4" />
-
-                  <div className="d-flex justify-content-between align-items-center">
-                    <div>
-                      <div className="fw-semibold">
-                        Autenticação em duas etapas (2FA)
-                      </div>
-                      <small className="text-muted">
-                        Adiciona proteção extra no pareamento de novos
-                        dispositivos.
-                      </small>
-                    </div>
-                    <Button
-                      variant={
-                        preferences.twoFactorEnabled
-                          ? "success"
-                          : "outline-primary"
-                      }
-                      size="sm"
-                      onClick={() => {
-                        const next = !preferences.twoFactorEnabled;
-                        updatePreferences({ twoFactorEnabled: next });
-                        showToast(
-                          next
-                            ? "2FA ativado para sua conta."
-                            : "2FA desativado.",
-                          next ? "success" : "info",
-                        );
-                      }}
-                    >
-                      {preferences.twoFactorEnabled ? "Ativado" : "Ativar"}
-                    </Button>
-                  </div>
-                </>
-              )}
-
-              {activeTab === "sync" && (
-                <>
-                  <h4 className="mb-4">Sincronização</h4>
-
-                  <Form.Check
-                    type="switch"
-                    id="auto-sync"
-                    className="mb-3"
-                    label="Sincronizar automaticamente quando houver conexão"
-                    checked={preferences.autoSync}
-                    onChange={(e) =>
-                      updatePreferences({ autoSync: e.target.checked })
-                    }
-                  />
-
-                  <Form.Group className="mb-4" controlId="syncInterval">
-                    <Form.Label>Frequência de sincronização</Form.Label>
-                    <Form.Select
-                      value={preferences.syncIntervalMinutes}
-                      onChange={(e) =>
-                        updatePreferences({
-                          syncIntervalMinutes: Number(e.target.value),
-                        })
-                      }
-                    >
-                      <option value={5}>A cada 5 minutos</option>
-                      <option value={15}>A cada 15 minutos</option>
-                      <option value={30}>A cada 30 minutos</option>
-                      <option value={60}>A cada hora</option>
-                      <option value={0}>Apenas manualmente</option>
-                    </Form.Select>
-                  </Form.Group>
-
-                  <p className="small text-muted mb-3">
-                    Última sincronização:{" "}
-                    <strong>
-                      {formatRelativeTime(preferences.lastSyncAt)}
-                    </strong>
-                  </p>
-
-                  <div className="d-flex flex-wrap gap-2">
-                    <Button variant="primary" onClick={handleSyncNow}>
-                      <FaSyncAlt className="me-1" /> Sincronizar agora
-                    </Button>
-                    <Button
-                      variant="outline-secondary"
-                      onClick={() => setHistoryModalOpen(true)}
-                    >
-                      Ver histórico ({syncHistory.length})
-                    </Button>
-                  </div>
-                </>
-              )}
-
-              {activeTab === "account" && (
-                <>
-                  <h4 className="mb-4">Conta</h4>
-
-                  <Form onSubmit={handleSaveProfile} className="mb-4">
-                    <Form.Group className="mb-3" controlId="accountName">
-                      <Form.Label>Nome completo</Form.Label>
-                      <Form.Control
-                        value={profileName}
-                        onChange={(e) => setProfileName(e.target.value)}
-                        maxLength={80}
-                        required
-                      />
-                    </Form.Group>
-
-                    <Form.Group className="mb-3" controlId="accountEmail">
-                      <Form.Label>E-mail</Form.Label>
-                      <Form.Control
-                        type="email"
-                        value={user?.email || ""}
-                        disabled
-                      />
-                    </Form.Group>
-
-                    <Form.Group className="mb-3">
-                      <Form.Label>Membro desde</Form.Label>
-                      <p className="mb-0 text-muted">
-                        {formatLocalDate(
-                          user?.createdAt,
-                          preferences.dateFormat,
-                        )}
-                      </p>
-                    </Form.Group>
-
-                    <Button type="submit" variant="primary">
-                      Salvar nome
-                    </Button>
-                  </Form>
-
-                  <Alert variant="info" className="mb-4">
-                    <Badge bg="info" className="me-2">
-                      TaskHub v1.1
-                    </Badge>
-                    {isCloudMode
-                      ? "Dados sincronizados com Supabase e protegidos por Row Level Security (RLS)."
-                      : "Modo local: dados neste navegador, com senha protegida por PBKDF2 (Web Crypto)."}
-                  </Alert>
-
-                  <div className="d-flex flex-wrap gap-2">
-                    <Button variant="outline-secondary" onClick={handleExport}>
-                      <FaDownload className="me-1" /> Exportar dados (JSON)
-                    </Button>
-                    <Button
-                      variant="danger"
-                      onClick={() => setDeleteModalOpen(true)}
-                    >
-                      Excluir conta
-                    </Button>
-                  </div>
-                </>
-              )}
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
-
-      {/* Histórico de sincronização */}
       <Modal
-        show={historyModalOpen}
-        onHide={() => setHistoryModalOpen(false)}
-        centered
-        size="lg"
+        isOpen={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        title="Excluir conta"
+        size="sm"
       >
-        <Modal.Header closeButton>
-          <Modal.Title>Histórico de Sincronização</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          {syncHistory.length === 0 ? (
-            <p className="text-muted mb-0">Nenhum registro encontrado.</p>
-          ) : (
-            <ListGroup variant="flush">
-              {syncHistory.map((item) => (
-                <ListGroup.Item
-                  key={item.id}
-                  className="d-flex justify-content-between align-items-start gap-3 px-0"
-                >
-                  <div>
-                    <div className="fw-medium">{item.summary}</div>
-                    <small className="text-muted">
-                      {formatRelativeTime(item.timestamp)}
-                    </small>
-                  </div>
-                  <Badge bg={item.status === "success" ? "success" : "warning"}>
-                    {item.status === "success" ? "Sucesso" : "Aviso"}
-                  </Badge>
-                </ListGroup.Item>
-              ))}
-            </ListGroup>
-          )}
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="primary" onClick={() => setHistoryModalOpen(false)}>
-            Fechar
-          </Button>
-        </Modal.Footer>
-      </Modal>
-
-      {/* Confirmar exclusão de conta */}
-      <Modal
-        show={deleteModalOpen}
-        onHide={() => setDeleteModalOpen(false)}
-        centered
-      >
-        <Modal.Header closeButton>
-          <Modal.Title>Excluir conta</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          Tem certeza que deseja excluir sua conta e apagar todas as tarefas,
-          automações e dispositivos? Esta ação é irreversível.
-        </Modal.Body>
-        <Modal.Footer>
+        <p className="mb-4">
+          Tem certeza que deseja excluir sua conta e apagar todas as tarefas, automações e dispositivos? Essa ação é irreversível.
+        </p>
+        <div className="d-flex justify-content-end gap-2">
           <Button
-            variant="outline-secondary"
-            onClick={() => setDeleteModalOpen(false)}
+            variant="ghost"
+            size="md"
             disabled={isDeletingAccount}
+            onClick={() => setDeleteModalOpen(false)}
           >
             Cancelar
           </Button>
           <Button
             variant="danger"
-            onClick={handleDeleteAccount}
+            size="md"
             disabled={isDeletingAccount}
+            onClick={handleDeleteAccount}
           >
             {isDeletingAccount ? "Excluindo..." : "Confirmar exclusão"}
           </Button>
-        </Modal.Footer>
+        </div>
       </Modal>
-    </div>
+
+      <ActivityDrawer
+        isOpen={historyDrawerOpen}
+        onClose={() => setHistoryDrawerOpen(false)}
+        initialTab="history"
+      />
+    </section>
   );
 };
 

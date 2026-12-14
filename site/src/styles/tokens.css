@@ -1,0 +1,259 @@
+/* TaskHub — Design System "Caderno Vivo"
+   Tokens de cor (Claro: Papel & Linho | Escuro: Carvão & Pergaminho),
+   tipografia editorial/funcional, raios orgânicos, sombras em camadas e movimento. */
+
+:root,
+[data-theme="light"] {
+  /* ==================== PALETA CADERNO VIVO (CLARO) ==================== */
+  --cv-bg: #faf7f2;
+  --cv-surface: #fffdf9;
+  --cv-surface-soft: #f3ede3;
+  --cv-surface-hover: #ebe3d6;
+  --cv-surface-pressed: #e2d8c7;
+
+  --cv-ink: #221f1b;
+  --cv-ink-muted: #5e574e;
+  --cv-ink-subtle: #8a8175;
+
+  --cv-border: #e6ddd0;
+  --cv-border-strong: #cfc3b2;
+
+  /* Primária: Verde-Sálvia Profundo */
+  --cv-primary: #235347;
+  --cv-primary-hover: #1b4238;
+  --cv-primary-pressed: #15352d;
+  --cv-primary-ink: #fffdf9;
+  --cv-primary-soft: rgba(35, 83, 71, 0.1);
+  --cv-primary-glow: rgba(35, 83, 71, 0.22);
+
+  /* Destaque vivo: Terracota Alegre */
+  --cv-accent: #bc4b28;
+  --cv-accent-hover: #a23e1e;
+  --cv-accent-pressed: #8c3418;
+  --cv-accent-ink: #fffdf9;
+  --cv-accent-soft: rgba(188, 75, 40, 0.11);
+
+  /* Semânticas acessíveis (AA) */
+  --cv-success: #2a6f4e;
+  --cv-success-ink: #1e563b;
+  --cv-success-soft: rgba(42, 111, 78, 0.12);
+
+  --cv-warning: #b26a12;
+  --cv-warning-ink: #854d09;
+  --cv-warning-soft: rgba(178, 106, 18, 0.13);
+
+  --cv-danger: #b83b3b;
+  --cv-danger-ink: #8f2626;
+  --cv-danger-soft: rgba(184, 59, 59, 0.11);
+
+  --cv-info: #2e5e8a;
+  --cv-info-ink: #22476a;
+  --cv-info-soft: rgba(46, 94, 138, 0.11);
+
+  /* ==================== ALIASES DE SISTEMA (--p-*) ==================== */
+  --p-bg: var(--cv-bg);
+  --p-surface: var(--cv-surface);
+  --p-surface-elevated: var(--cv-surface-soft);
+  --p-surface-hover: var(--cv-surface-hover);
+  --p-surface-pressed: var(--cv-surface-pressed);
+
+  --p-ink: var(--cv-ink);
+  --p-muted: var(--cv-ink-muted);
+  --p-ink-weak: var(--cv-ink-subtle);
+
+  --p-accent: var(--cv-primary);
+  --p-accent-hover: var(--cv-primary-hover);
+  --p-accent-pressed: var(--cv-primary-pressed);
+  --p-accent-ink: var(--cv-primary-ink);
+  --p-accent-subtle: var(--cv-primary-soft);
+  --p-accent-glow: var(--cv-primary-glow);
+
+  --p-success: var(--cv-success);
+  --p-success-dark: var(--cv-success-ink);
+  --p-success-subtle: var(--cv-success-soft);
+  --p-warning: var(--cv-warning);
+  --p-warning-dark: var(--cv-warning-ink);
+  --p-warning-subtle: var(--cv-warning-soft);
+  --p-danger: var(--cv-danger);
+  --p-danger-dark: var(--cv-danger-ink);
+  --p-danger-subtle: var(--cv-danger-soft);
+  --p-info: var(--cv-info);
+  --p-info-dark: var(--cv-info-ink);
+  --p-info-subtle: var(--cv-info-soft);
+
+  /* ==================== ESPAÇAMENTO (base 4px) ==================== */
+  --s-0: 0;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+  --s-9: 48px;
+  --s-10: 64px;
+
+  /* ==================== RAIOS ORGÂNICOS ==================== */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-xl: 26px;
+  --r-2xl: 32px;
+  --r-full: 9999px;
+
+  /* ==================== SOMBRAS TINGIDAS EM CAMADAS ==================== */
+  --sh-sm: 0 1px 2px rgba(34, 31, 27, 0.04), 0 4px 10px rgba(34, 31, 27, 0.03);
+  --sh-md: 0 2px 6px rgba(34, 31, 27, 0.05), 0 12px 26px -6px rgba(34, 31, 27, 0.08);
+  --sh-lg: 0 6px 14px rgba(34, 31, 27, 0.06), 0 20px 38px -10px rgba(34, 31, 27, 0.12);
+  --sh-xl: 0 14px 28px rgba(34, 31, 27, 0.12), 0 6px 12px rgba(34, 31, 27, 0.06);
+  --sh-inset: inset 0 1px 2px rgba(34, 31, 27, 0.06);
+  --cv-rim: none;
+
+  /* ==================== MOVIMENTO ==================== */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --dur-fast: 140ms;
+  --dur-normal: 220ms;
+  --dur-slow: 320ms;
+
+  /* ==================== ALVOS DE TOQUE ==================== */
+  --hit-target: 44px;
+  --hit-target-lg: 48px;
+
+  /* ==================== TIPOGRAFIA ==================== */
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+
+  --font-size-2xs: 0.6875rem;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.8125rem;
+  --font-size-md: 0.9375rem;
+  --font-size-lg: 1rem;
+  --font-size-xl: 1.125rem;
+  --font-size-xxl: 1.375rem;
+  --font-size-xxxl: 1.875rem;
+  --font-size-1xl: 2.25rem;
+
+  --line-height-tight: 1.2;
+  --line-height-normal: 1.52;
+  --line-height-relaxed: 1.65;
+
+  --tracking-tight: -0.025em;
+  --tracking-normal: 0;
+  --tracking-relaxed: 0.02em;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  /* ==================== Z-INDEX ==================== */
+  --z-dropdown: 1000;
+  --z-sticky: 1020;
+  --z-navbar: 1030;
+  --z-modal-backdrop: 1040;
+  --z-modal: 1050;
+  --z-popover: 1060;
+  --z-tooltip: 1070;
+  --z-toast: 1080;
+
+  /* ==================== BORDAS & CAMPOS ==================== */
+  --border-width: 1px;
+  --border-color: var(--cv-border);
+  --border-strong: var(--cv-border-strong);
+
+  --input-bg: var(--cv-surface);
+  --input-border: var(--cv-border-strong);
+  --input-focus: var(--cv-primary);
+}
+
+/* ==================== PALETA ESCURA (CARVÃO & PERGAMINHO) ==================== */
+[data-theme="dark"] {
+  --cv-bg: #161412;
+  --cv-surface: #201d19;
+  --cv-surface-soft: #28241f;
+  --cv-surface-hover: #322d27;
+  --cv-surface-pressed: #3b352e;
+
+  --cv-ink: #f2ece1;
+  --cv-ink-muted: #b3aa9e;
+  --cv-ink-subtle: #7e766b;
+
+  --cv-border: #36312b;
+  --cv-border-strong: #4a433b;
+
+  --cv-primary: #6fc0a5;
+  --cv-primary-hover: #85ceb5;
+  --cv-primary-pressed: #5aae92;
+  --cv-primary-ink: #10231d;
+  --cv-primary-soft: rgba(111, 192, 165, 0.15);
+  --cv-primary-glow: rgba(111, 192, 165, 0.25);
+
+  --cv-accent: #ea8a65;
+  --cv-accent-hover: #f19d7c;
+  --cv-accent-pressed: #db7650;
+  --cv-accent-ink: #21120b;
+  --cv-accent-soft: rgba(234, 138, 101, 0.16);
+
+  --cv-success: #6ec294;
+  --cv-success-ink: #97dbb5;
+  --cv-success-soft: rgba(110, 194, 148, 0.15);
+
+  --cv-warning: #eab056;
+  --cv-warning-ink: #f5c77e;
+  --cv-warning-soft: rgba(234, 176, 86, 0.15);
+
+  --cv-danger: #eb7a72;
+  --cv-danger-ink: #f59d96;
+  --cv-danger-soft: rgba(235, 122, 114, 0.15);
+
+  --cv-info: #7eb2e0;
+  --cv-info-ink: #a3caee;
+  --cv-info-soft: rgba(126, 178, 224, 0.15);
+
+  --sh-sm: 0 2px 6px rgba(0, 0, 0, 0.28);
+  --sh-md: 0 10px 24px rgba(0, 0, 0, 0.4);
+  --sh-lg: 0 18px 36px rgba(0, 0, 0, 0.48);
+  --sh-xl: 0 24px 48px rgba(0, 0, 0, 0.56);
+  --sh-inset: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  --cv-rim: inset 0 1px 0 rgba(255, 248, 236, 0.05);
+
+  --input-bg: #1c1916;
+  --input-border: #4a433b;
+  --input-focus: var(--cv-primary);
+}
+
+/* ==================== BASE TIPOGRAFIA ==================== */
+:root {
+  font-family: var(--font-family);
+  font-size: 16px;
+  line-height: var(--line-height-normal);
+  font-weight: var(--fw-regular);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==================== COMPATIBILIDADE BOOTSTRAP 5 ==================== */
+:root,
+[data-theme="light"],
+[data-theme="dark"] {
+  --bs-body-bg: var(--p-bg);
+  --bs-body-color: var(--p-ink);
+  --bs-card-bg: var(--p-surface);
+  --bs-border-color: var(--border-color);
+  --bs-tertiary-bg: var(--p-surface-elevated);
+  --bs-secondary-color: var(--p-muted);
+  --bs-primary: var(--cv-primary);
+  --bs-primary-rgb: 35, 83, 71;
+  --bs-success: var(--p-success);
+  --bs-warning: var(--p-warning);
+  --bs-danger: var(--p-danger);
+  --bs-info: var(--p-info);
+  --bs-link-color: var(--cv-primary);
+  --bs-link-hover-color: var(--cv-primary-hover);
+}

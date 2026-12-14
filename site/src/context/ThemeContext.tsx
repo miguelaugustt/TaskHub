@@ -1,4 +1,5 @@
 import React from "react";
+import { syncStatusBarTheme } from "../services/nativeMobile";
 
 export type ThemeMode = "light" | "dark";
 
@@ -29,6 +30,12 @@ function getInitialTheme(): ThemeMode {
 function applyThemeToDocument(mode: ThemeMode): void {
   document.documentElement.setAttribute("data-theme", mode);
   document.documentElement.setAttribute("data-bs-theme", mode);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute("content", mode === "dark" ? "#161412" : "#FAF7F2");
+  }
+  // No Android nativo mantém a status bar alinhada ao tema.
+  void syncStatusBarTheme(mode === "dark");
 }
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({

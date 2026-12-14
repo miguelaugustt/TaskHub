@@ -1,41 +1,42 @@
 import React from "react";
-import {
-  Badge,
-  Button,
-  Card,
-  Col,
-  Form,
-  InputGroup,
-  Modal,
-  Row,
-  Table,
-} from "react-bootstrap";
-import { FaCheck, FaEdit, FaPlus, FaSearch, FaTrash } from "react-icons/fa";
+import { useSearchParams } from "react-router-dom";
 import type { Task, TaskPriority, TaskStatus } from "../../types";
 import { useData } from "../../context/DataContext";
 import { useToast } from "../../context/ToastContext";
 import { formatLocalDate, parseLocalDate } from "../../utils/date";
+import { Modal } from "../../components/Native/Modal";
+import { Button } from "../../components/Native/Button";
+import PriorityChip from "../../components/CadernoVivo/PriorityChip";
 import TaskModal from "../../components/Tasks/TaskModal";
 
-const STATUS_META: Record<TaskStatus, { bg: string; label: string }> = {
-  pendente: { bg: "secondary", label: "Pendente" },
-  em_andamento: { bg: "primary", label: "Em andamento" },
-  concluida: { bg: "success", label: "Concluída" },
-  cancelada: { bg: "dark", label: "Cancelada" },
-  atrasada: { bg: "danger", label: "Atrasada" },
+type ViewMode = "list" | "kanban";
+
+const PRIORITY_WEIGHT: Record<TaskPriority, number> = {
+  baixa: 1,
+  media: 2,
+  alta: 3,
+  urgente: 4,
 };
 
-const PRIORITY_META: Record<
-  TaskPriority,
-  { bg: string; label: string; weight: number }
-> = {
-  baixa: { bg: "secondary", label: "Baixa", weight: 1 },
-  media: { bg: "info", label: "Média", weight: 2 },
-  alta: { bg: "warning", label: "Alta", weight: 3 },
-  urgente: { bg: "danger", label: "Urgente", weight: 4 },
-};
+const KANBAN_COLUMNS: { status: TaskStatus; title: string; emptyHint: string }[] = [
+  { status: "pendente", title: "Pendentes", emptyHint: "Nada na fila por enquanto." },
+  { status: "em_andamento", title: "Em andamento", emptyHint: "Puxe uma tarefa para começar." },
+  { status: "atrasada", title: "Atenção", emptyHint: "Nenhuma pendência atrasada." },
+  { status: "concluida", title: "Concluídas", emptyHint: "Suas conquistas aparecem aqui." },
+];
+
+const DEFAULT_CATEGORIES = [
+  "Trabalho",
+  "Projetos",
+  "Estudos",
+  "Pessoal",
+  "Saúde",
+  "Finanças",
+  "Outros",
+];
 
 const TasksPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     tasks,
     preferences,
@@ -46,72 +47,84 @@ const TasksPage: React.FC = () => {
   } = useData();
   const { showToast } = useToast();
 
+  const initialView: ViewMode = searchParams.get("view") === "kanban" ? "kanban" : "list";
+  const initialStatus = (searchParams.get("status") as TaskStatus | null) || "todos";
+
+  const [viewMode, setViewMode] = React.useState<ViewMode>(initialView);
   const [searchTerm, setSearchTerm] = React.useState("");
-  const [filterStatus, setFilterStatus] = React.useState<TaskStatus | "todos">(
-    "todos",
-  );
-  const [filterPriority, setFilterPriority] = React.useState<
-    TaskPriority | "todos"
-  >("todos");
+  const [filterStatus, setFilterStatus] = React.useState<TaskStatus | "todos">(initialStatus);
+  const [filterPriority, setFilterPriority] = React.useState<TaskPriority | "todas">("todas");
   const [filterCategory, setFilterCategory] = React.useState<string>("todas");
-  const [sortBy, setSortBy] = React.useState<"dueDate" | "priority" | "title">(
-    "dueDate",
-  );
+  const [sortBy, setSortBy] = React.useState<"dueDate" | "priority" | "title">("dueDate");
 
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
   const [taskToDelete, setTaskToDelete] = React.useState<Task | null>(null);
+  const [draggingId, setDraggingId] = React.useState<string | null>(null);
+  const [dropColumn, setDropColumn] = React.useState<TaskStatus | null>(null);
+  const [categoriesModalOpen, setCategoriesModalOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    const statusParam = searchParams.get("status") as TaskStatus | null;
+    if (statusParam) setFilterStatus(statusParam);
+    const viewParam = searchParams.get("view");
+    if (viewParam === "kanban" || viewParam === "list") setViewMode(viewParam);
+  }, [searchParams]);
 
   const categories = React.useMemo(
     () =>
-      Array.from(new Set(tasks.map((t) => t.category).filter(Boolean))).sort(),
+      Array.from(
+        new Set([...DEFAULT_CATEGORIES, ...tasks.map((t) => t.category).filter(Boolean)]),
+      ).sort(),
     [tasks],
   );
 
   const filteredTasks = React.useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
-    const list = tasks.filter((task) => {
-      const matchesSearch =
-        !term ||
-        task.title.toLowerCase().includes(term) ||
-        (task.description?.toLowerCase().includes(term) ?? false) ||
-        task.category.toLowerCase().includes(term);
-      const matchesStatus =
-        filterStatus === "todos" || task.status === filterStatus;
-      const matchesPriority =
-        filterPriority === "todos" || task.priority === filterPriority;
-      const matchesCategory =
-        filterCategory === "todas" || task.category === filterCategory;
-      return (
-        matchesSearch && matchesStatus && matchesPriority && matchesCategory
-      );
-    });
-
-    return [...list].sort((a, b) => {
-      if (sortBy === "priority") {
-        return (
-          PRIORITY_META[b.priority].weight - PRIORITY_META[a.priority].weight
-        );
-      }
-      if (sortBy === "title") {
-        return a.title.localeCompare(b.title, "pt-BR");
-      }
-      const dateA =
-        parseLocalDate(a.dueDate)?.getTime() ?? Number.MAX_SAFE_INTEGER;
-      const dateB =
-        parseLocalDate(b.dueDate)?.getTime() ?? Number.MAX_SAFE_INTEGER;
-      return dateA - dateB;
-    });
+    const q = searchTerm.trim().toLowerCase();
+    return tasks
+      .filter((t) => {
+        const matchQuery =
+          !q ||
+          t.title.toLowerCase().includes(q) ||
+          (t.description?.toLowerCase().includes(q) ?? false) ||
+          t.category.toLowerCase().includes(q);
+        const matchStatus = filterStatus === "todos" || t.status === filterStatus;
+        const matchPriority = filterPriority === "todas" || t.priority === filterPriority;
+        const matchCategory = filterCategory === "todas" || t.category === filterCategory;
+        return matchQuery && matchStatus && matchPriority && matchCategory;
+      })
+      .sort((a, b) => {
+        if (sortBy === "priority") {
+          return PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority];
+        }
+        if (sortBy === "title") {
+          return a.title.localeCompare(b.title, "pt-BR");
+        }
+        const da = parseLocalDate(a.dueDate)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+        const db = parseLocalDate(b.dueDate)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+        return da - db;
+      });
   }, [tasks, searchTerm, filterStatus, filterPriority, filterCategory, sortBy]);
 
-  const handleOpenNew = () => {
-    setEditingTask(null);
-    setModalOpen(true);
+  const switchView = (mode: ViewMode) => {
+    setViewMode(mode);
+    const next = new URLSearchParams(searchParams);
+    if (mode === "kanban") {
+      next.set("view", "kanban");
+    } else {
+      next.delete("view");
+    }
+    setSearchParams(next);
   };
 
-  const handleOpenEdit = (task: Task) => {
-    setEditingTask(task);
-    setModalOpen(true);
+  const clearFilters = () => {
+    setSearchTerm("");
+    setFilterStatus("todos");
+    setFilterPriority("todas");
+    setFilterCategory("todas");
+    const next = new URLSearchParams(searchParams);
+    next.delete("status");
+    setSearchParams(next);
   };
 
   const handleSaveTask = (
@@ -120,303 +133,540 @@ const TasksPage: React.FC = () => {
   ) => {
     if (editingId) {
       updateTask(editingId, taskData);
-      showToast("Tarefa atualizada com sucesso!", "success");
+      showToast("Alterações salvas.", "success");
     } else {
       addTask(taskData);
-      showToast("Tarefa criada com sucesso!", "success");
+      showToast("Nova tarefa adicionada ao caderno.", "success");
     }
+  };
+
+  const handleMoveStatus = (taskId: string, nextStatus: TaskStatus) => {
+    updateTask(taskId, {
+      status: nextStatus,
+      completedAt: nextStatus === "concluida" ? new Date().toISOString() : undefined,
+    });
+    showToast("Status atualizado.", "info");
   };
 
   const handleConfirmDelete = () => {
     if (!taskToDelete) return;
     deleteTask(taskToDelete.id);
-    showToast(`Tarefa "${taskToDelete.title}" removida.`, "info");
+    showToast(`"${taskToDelete.title}" removida.`, "info");
     setTaskToDelete(null);
   };
 
+  const hasFilters =
+    Boolean(searchTerm) ||
+    filterStatus !== "todos" ||
+    filterPriority !== "todas" ||
+    filterCategory !== "todas";
+
   return (
-    <div className="animate-fade-in-down">
-      <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+    <section className="animate-fade-in-down" aria-labelledby="tasks-title">
+      <header
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "flex-end",
+          gap: "16px",
+          marginBottom: "22px",
+        }}
+      >
         <div>
-          <h1 className="page-title mb-1">Minhas Tarefas</h1>
-          <p className="page-subtitle mb-0">
-            Organize prioridades, prazos e recorrências em um só lugar
+          <h1 id="tasks-title" className="page-title">
+            Minhas Tarefas
+          </h1>
+          <p className="page-subtitle mt-1">
+            <span className="cv-tabular">{filteredTasks.length}</span> tarefa(s) à vista ·
+            organize em lista ou no quadro Kanban
           </p>
         </div>
-        <Button variant="primary" onClick={handleOpenNew}>
-          <FaPlus className="me-1" />
-          Nova tarefa
-        </Button>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
+          <div
+            role="group"
+            aria-label="Modo de visualização"
+            style={{
+              display: "inline-flex",
+              background: "var(--cv-surface-soft)",
+              padding: "4px",
+              borderRadius: "var(--r-sm)",
+              border: "1px solid var(--cv-border)",
+            }}
+          >
+            {(["list", "kanban"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={viewMode === mode}
+                onClick={() => switchView(mode)}
+                className="th-btn"
+                style={{
+                  minHeight: "36px",
+                  padding: "0 14px",
+                  border: "none",
+                  background: viewMode === mode ? "var(--cv-surface)" : "transparent",
+                  color: viewMode === mode ? "var(--cv-ink)" : "var(--cv-ink-muted)",
+                  boxShadow: viewMode === mode ? "var(--sh-sm)" : "none",
+                }}
+              >
+                {mode === "list" ? "Lista" : "Kanban"}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="th-btn th-btn-outline"
+            style={{ padding: "0 14px" }}
+            onClick={() => setCategoriesModalOpen(true)}
+          >
+            Categorias
+          </button>
+
+          <button
+            type="button"
+            className="th-btn th-btn-accent"
+            style={{ padding: "0 18px" }}
+            onClick={() => {
+              setEditingTask(null);
+              setModalOpen(true);
+            }}
+          >
+            <span aria-hidden="true">+</span> Nova tarefa
+          </button>
+        </div>
+      </header>
+
+      {/* Busca e filtros */}
+      <div
+        className="th-card p-3 mb-4"
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "10px",
+          alignItems: "center",
+        }}
+      >
+        <input
+          type="search"
+          aria-label="Buscar tarefas"
+          placeholder="Buscar por título, nota ou categoria..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="th-input"
+          style={{ flex: "1 1 230px", padding: "0 14px" }}
+        />
+
+        <select
+          aria-label="Filtrar por status"
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value as TaskStatus | "todos")}
+          className="th-select"
+          style={{ width: "auto", minWidth: "150px", padding: "0 12px" }}
+        >
+          <option value="todos">Todos os status</option>
+          <option value="pendente">Pendentes</option>
+          <option value="em_andamento">Em andamento</option>
+          <option value="atrasada">Atrasadas</option>
+          <option value="concluida">Concluídas</option>
+          <option value="cancelada">Canceladas</option>
+        </select>
+
+        <select
+          aria-label="Filtrar por prioridade"
+          value={filterPriority}
+          onChange={(e) => setFilterPriority(e.target.value as TaskPriority | "todas")}
+          className="th-select"
+          style={{ width: "auto", minWidth: "150px", padding: "0 12px" }}
+        >
+          <option value="todas">Todas prioridades</option>
+          <option value="urgente">Urgente</option>
+          <option value="alta">Alta</option>
+          <option value="media">Média</option>
+          <option value="baixa">Baixa</option>
+        </select>
+
+        <select
+          aria-label="Filtrar por categoria"
+          value={filterCategory}
+          onChange={(e) => setFilterCategory(e.target.value)}
+          className="th-select"
+          style={{ width: "auto", minWidth: "150px", padding: "0 12px" }}
+        >
+          <option value="todas">Todas categorias</option>
+          {categories.map((cat) => (
+            <option key={cat} value={cat}>
+              {cat}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Ordenar tarefas"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as "dueDate" | "priority" | "title")}
+          className="th-select"
+          style={{ width: "auto", minWidth: "150px", padding: "0 12px" }}
+        >
+          <option value="dueDate">Ordenar: Prazo</option>
+          <option value="priority">Ordenar: Prioridade</option>
+          <option value="title">Ordenar: Título</option>
+        </select>
+
+        {hasFilters && (
+          <button
+            type="button"
+            className="th-btn th-btn-ghost"
+            style={{ padding: "0 12px", fontSize: "0.85rem" }}
+            onClick={clearFilters}
+          >
+            Limpar
+          </button>
+        )}
       </div>
 
-      {/* Filtros e ordenação */}
-      <Card className="mb-4">
-        <Card.Body>
-          <Row className="g-3">
-            <Col xs={12} lg={4}>
-              <InputGroup>
-                <InputGroup.Text>
-                  <FaSearch aria-hidden="true" />
-                </InputGroup.Text>
-                <Form.Control
-                  type="text"
-                  placeholder="Buscar por título, descrição ou categoria..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  aria-label="Buscar tarefas"
-                />
-              </InputGroup>
-            </Col>
-
-            <Col xs={6} md={4} lg={2}>
-              <Form.Select
-                aria-label="Filtrar por status"
-                value={filterStatus}
-                onChange={(e) =>
-                  setFilterStatus(e.target.value as TaskStatus | "todos")
-                }
+      {/* Lista ou Kanban */}
+      {viewMode === "list" ? (
+        filteredTasks.length === 0 ? (
+          <div className="th-card p-5 text-center">
+            <h2 className="cv-display" style={{ margin: "0 0 8px", fontSize: "1.35rem" }}>
+              {tasks.length === 0
+                ? "Nenhuma tarefa por aqui ainda"
+                : "Nada combinou com esses filtros"}
+            </h2>
+            <p className="text-muted mb-3">
+              {tasks.length === 0
+                ? "Anote o primeiro passo do seu dia sem pressa."
+                : "Limpe os filtros ou ajuste a busca para ver suas outras tarefas."}
+            </p>
+            {tasks.length === 0 ? (
+              <button
+                type="button"
+                className="th-btn th-btn-accent"
+                style={{ padding: "0 18px" }}
+                onClick={() => setModalOpen(true)}
               >
-                <option value="todos">Todos os status</option>
-                <option value="pendente">Pendentes</option>
-                <option value="em_andamento">Em andamento</option>
-                <option value="concluida">Concluídas</option>
-                <option value="atrasada">Atrasadas</option>
-                <option value="cancelada">Canceladas</option>
-              </Form.Select>
-            </Col>
-
-            <Col xs={6} md={4} lg={2}>
-              <Form.Select
-                aria-label="Filtrar por prioridade"
-                value={filterPriority}
-                onChange={(e) =>
-                  setFilterPriority(e.target.value as TaskPriority | "todos")
-                }
+                Criar primeira tarefa
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="th-btn th-btn-outline"
+                style={{ padding: "0 18px" }}
+                onClick={clearFilters}
               >
-                <option value="todos">Todas prioridades</option>
-                <option value="baixa">Baixa</option>
-                <option value="media">Média</option>
-                <option value="alta">Alta</option>
-                <option value="urgente">Urgente</option>
-              </Form.Select>
-            </Col>
-
-            <Col xs={6} md={4} lg={2}>
-              <Form.Select
-                aria-label="Filtrar por categoria"
-                value={filterCategory}
-                onChange={(e) => setFilterCategory(e.target.value)}
-              >
-                <option value="todas">Todas categorias</option>
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </Form.Select>
-            </Col>
-
-            <Col xs={6} md={12} lg={2}>
-              <Form.Select
-                aria-label="Ordenar tarefas"
-                value={sortBy}
-                onChange={(e) =>
-                  setSortBy(e.target.value as "dueDate" | "priority" | "title")
-                }
-              >
-                <option value="dueDate">Ordenar: Prazo</option>
-                <option value="priority">Ordenar: Prioridade</option>
-                <option value="title">Ordenar: Título</option>
-              </Form.Select>
-            </Col>
-          </Row>
-        </Card.Body>
-      </Card>
-
-      {/* Tabela de Tarefas */}
-      <Card>
-        <Card.Header className="d-flex justify-content-between align-items-center">
-          <span>
-            <strong>{filteredTasks.length}</strong> tarefa(s) encontrada(s)
-          </span>
-          {(searchTerm ||
-            filterStatus !== "todos" ||
-            filterPriority !== "todos" ||
-            filterCategory !== "todas") && (
-            <Button
-              variant="link"
-              size="sm"
-              className="text-decoration-none p-0"
-              onClick={() => {
-                setSearchTerm("");
-                setFilterStatus("todos");
-                setFilterPriority("todos");
-                setFilterCategory("todas");
-              }}
-            >
-              Limpar filtros
-            </Button>
-          )}
-        </Card.Header>
-        <Card.Body className="p-0">
-          {filteredTasks.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state-icon">✅</div>
-              <h5 className="empty-state-title">Nenhuma tarefa encontrada</h5>
-              <p className="empty-state-text mb-3">
-                Crie uma nova tarefa ou ajuste os filtros selecionados.
-              </p>
-              <Button variant="primary" size="sm" onClick={handleOpenNew}>
-                <FaPlus className="me-1" /> Nova tarefa
-              </Button>
-            </div>
-          ) : (
-            <Table responsive hover className="mb-0 align-middle">
-              <thead>
-                <tr>
-                  <th style={{ width: "48px" }}></th>
-                  <th>Título</th>
-                  <th className="d-none d-md-table-cell">Descrição</th>
-                  <th>Prioridade</th>
-                  <th>Status</th>
-                  <th className="d-none d-lg-table-cell">Categoria</th>
-                  <th className="d-none d-lg-table-cell">Vencimento</th>
-                  <th className="text-end">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredTasks.map((task) => {
-                  const done = task.status === "concluida";
-                  return (
-                    <tr key={task.id}>
-                      <td className="text-center">
-                        <Button
-                          size="sm"
-                          variant={done ? "success" : "outline-secondary"}
-                          className="th-check-btn"
-                          onClick={() => toggleTaskStatus(task.id)}
-                          aria-label={
-                            done ? "Reabrir tarefa" : "Concluir tarefa"
-                          }
-                          title={
-                            done ? "Reabrir tarefa" : "Marcar como concluída"
-                          }
-                        >
-                          <FaCheck size={10} />
-                        </Button>
-                      </td>
-                      <td>
-                        <div
-                          className={
-                            done
-                              ? "text-decoration-line-through text-muted fw-medium"
-                              : "fw-semibold"
-                          }
-                        >
-                          {task.title}
-                        </div>
-                        {task.recurrence && (
-                          <Badge bg="info" className="mt-1">
-                            Recorrente ({task.recurrence.type})
-                          </Badge>
-                        )}
-                      </td>
-                      <td className="d-none d-md-table-cell text-muted">
-                        {task.description
-                          ? task.description.length > 55
-                            ? `${task.description.slice(0, 55)}...`
-                            : task.description
-                          : "-"}
-                      </td>
-                      <td>
-                        <Badge bg={PRIORITY_META[task.priority].bg}>
-                          {PRIORITY_META[task.priority].label}
-                        </Badge>
-                      </td>
-                      <td>
-                        <Badge bg={STATUS_META[task.status].bg}>
-                          {STATUS_META[task.status].label}
-                        </Badge>
-                      </td>
-                      <td className="d-none d-lg-table-cell">
-                        <span className="th-category-pill">
-                          {task.category}
+                Limpar filtros
+              </button>
+            )}
+          </div>
+        ) : (
+          <ul
+            style={{
+              listStyle: "none",
+              padding: 0,
+              margin: 0,
+              display: "flex",
+              flexDirection: "column",
+              gap: "10px",
+            }}
+          >
+            {filteredTasks.map((task) => {
+              const done = task.status === "concluida";
+              return (
+                <li
+                  key={task.id}
+                  className="th-card p-3"
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                    opacity: done ? 0.72 : 1,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "14px",
+                      flex: "1 1 260px",
+                      minWidth: 0,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="cv-check"
+                      aria-pressed={done}
+                      aria-label={done ? `Reabrir ${task.title}` : `Concluir ${task.title}`}
+                      onClick={() => toggleTaskStatus(task.id)}
+                    >
+                      ✓
+                    </button>
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          fontSize: "0.975rem",
+                          textDecoration: done ? "line-through" : "none",
+                        }}
+                      >
+                        {task.title}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "0.8125rem",
+                          color: "var(--cv-ink-muted)",
+                          display: "flex",
+                          gap: "10px",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <span>{task.category || "Geral"}</span>
+                        <span className="cv-tabular">
+                          {task.dueDate
+                            ? formatLocalDate(task.dueDate, preferences.dateFormat)
+                            : "Sem prazo"}
+                          {task.dueTime ? ` às ${task.dueTime}` : ""}
                         </span>
-                      </td>
-                      <td className="d-none d-lg-table-cell">
-                        {task.dueDate ? (
-                          <span>
-                            {formatLocalDate(
-                              task.dueDate,
-                              preferences.dateFormat,
-                            )}
-                            {task.dueTime ? ` ${task.dueTime}` : ""}
+                        {task.status === "atrasada" && (
+                          <span style={{ color: "var(--cv-danger-ink)", fontWeight: 600 }}>
+                            · Atrasada
                           </span>
-                        ) : (
-                          "-"
                         )}
-                      </td>
-                      <td className="text-end text-nowrap">
-                        <Button
-                          variant="outline-secondary"
-                          size="sm"
-                          className="me-1"
-                          onClick={() => handleOpenEdit(task)}
-                          aria-label={`Editar ${task.title}`}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <PriorityChip priority={task.priority} />
+                    <button
+                      type="button"
+                      className="th-btn th-btn-ghost"
+                      style={{ minHeight: "36px", padding: "0 10px" }}
+                      onClick={() => {
+                        setEditingTask(task);
+                        setModalOpen(true);
+                      }}
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      className="th-btn th-btn-ghost"
+                      style={{
+                        minHeight: "36px",
+                        padding: "0 10px",
+                        color: "var(--cv-danger-ink)",
+                      }}
+                      onClick={() => setTaskToDelete(task)}
+                    >
+                      Excluir
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )
+      ) : (
+        <div className="cv-kanban-board" role="region" aria-label="Quadro Kanban de tarefas">
+          {KANBAN_COLUMNS.map((col) => {
+            const colTasks = filteredTasks.filter((t) => t.status === col.status);
+            return (
+              <div
+                key={col.status}
+                className={`cv-kanban-col ${dropColumn === col.status ? "is-drop-target" : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDropColumn(col.status);
+                }}
+                onDragLeave={() => setDropColumn(null)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDropColumn(null);
+                  if (draggingId) {
+                    handleMoveStatus(draggingId, col.status);
+                    setDraggingId(null);
+                  }
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: "12px",
+                  }}
+                >
+                  <h2 className="cv-display" style={{ margin: 0, fontSize: "1.05rem" }}>
+                    {col.title}
+                  </h2>
+                  <span className="cv-chip cv-chip-baixa cv-tabular">{colTasks.length}</span>
+                </div>
+
+                {colTasks.length === 0 ? (
+                  <p
+                    style={{
+                      margin: "24px 8px",
+                      textAlign: "center",
+                      fontSize: "0.85rem",
+                      color: "var(--cv-ink-muted)",
+                    }}
+                  >
+                    {col.emptyHint}
+                  </p>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                    {colTasks.map((task) => (
+                      <article
+                        key={task.id}
+                        draggable
+                        onDragStart={() => setDraggingId(task.id)}
+                        onDragEnd={() => {
+                          setDraggingId(null);
+                          setDropColumn(null);
+                        }}
+                        className="th-card p-3"
+                        style={{ cursor: "grab" }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: "8px",
+                            marginBottom: "8px",
+                          }}
                         >
-                          <FaEdit />
-                        </Button>
-                        <Button
-                          variant="outline-danger"
-                          size="sm"
-                          onClick={() => setTaskToDelete(task)}
-                          aria-label={`Excluir ${task.title}`}
+                          <PriorityChip priority={task.priority} />
+                          {task.dueDate && (
+                            <span className="cv-tabular small text-muted">
+                              {formatLocalDate(task.dueDate, preferences.dateFormat)}
+                            </span>
+                          )}
+                        </div>
+                        <h3 style={{ margin: "0 0 10px", fontSize: "0.9375rem", fontWeight: 600 }}>
+                          {task.title}
+                        </h3>
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: "8px",
+                          }}
                         >
-                          <FaTrash />
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </Table>
-          )}
-        </Card.Body>
-      </Card>
+                          <span className="small text-muted">{task.category || "Geral"}</span>
+                          <select
+                            aria-label={`Mover status de ${task.title}`}
+                            value={task.status}
+                            onChange={(e) =>
+                              handleMoveStatus(task.id, e.target.value as TaskStatus)
+                            }
+                            style={{
+                              fontSize: "0.75rem",
+                              padding: "4px 8px",
+                              borderRadius: "var(--r-xs)",
+                              border: "1px solid var(--cv-border)",
+                              background: "var(--cv-bg)",
+                              color: "var(--cv-ink)",
+                            }}
+                          >
+                            <option value="pendente">Pendente</option>
+                            <option value="em_andamento">Em andamento</option>
+                            <option value="atrasada">Atenção</option>
+                            <option value="concluida">Concluída</option>
+                          </select>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Categorias */}
+      <Modal
+        isOpen={categoriesModalOpen}
+        onClose={() => setCategoriesModalOpen(false)}
+        title="Categorias do caderno"
+        size="md"
+      >
+        <p className="text-muted small mb-3">
+          Toque em uma categoria para filtrar suas tarefas rapidamente.
+        </p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "18px" }}>
+          <button
+            type="button"
+            className={`cv-chip ${filterCategory === "todas" ? "cv-chip-primary" : "cv-chip-baixa"}`}
+            style={{ cursor: "pointer", padding: "8px 14px" }}
+            onClick={() => {
+              setFilterCategory("todas");
+              setCategoriesModalOpen(false);
+            }}
+          >
+            Todas ({tasks.length})
+          </button>
+          {categories.map((cat) => {
+            const count = tasks.filter((t) => t.category === cat).length;
+            const active = filterCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                className={`cv-chip ${active ? "cv-chip-primary" : "cv-chip-baixa"}`}
+                style={{ cursor: "pointer", padding: "8px 14px" }}
+                onClick={() => {
+                  setFilterCategory(cat);
+                  setCategoriesModalOpen(false);
+                }}
+              >
+                {cat} · <span className="cv-tabular">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <Button variant="ghost" size="sm" onClick={() => setCategoriesModalOpen(false)}>
+            Fechar
+          </Button>
+        </div>
+      </Modal>
 
       <TaskModal
         show={modalOpen}
-        onHide={() => setModalOpen(false)}
+        onHide={() => {
+          setModalOpen(false);
+          setEditingTask(null);
+        }}
         onSave={handleSaveTask}
         editingTask={editingTask}
       />
 
       <Modal
-        show={!!taskToDelete}
-        onHide={() => setTaskToDelete(null)}
-        centered
+        isOpen={!!taskToDelete}
+        onClose={() => setTaskToDelete(null)}
+        title="Excluir tarefa"
+        size="sm"
       >
-        <Modal.Header closeButton>
-          <Modal.Title>Confirmar exclusão</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          Tem certeza que deseja excluir a tarefa{" "}
-          <strong>{taskToDelete?.title}</strong>? Essa ação não pode ser
-          desfeita.
-        </Modal.Body>
-        <Modal.Footer>
-          <Button
-            variant="outline-secondary"
-            onClick={() => setTaskToDelete(null)}
-          >
+        <p className="mb-4">
+          Deseja remover <strong>"{taskToDelete?.title}"</strong> do seu caderno? Essa ação não pode ser desfeita.
+        </p>
+        <div className="d-flex justify-content-end gap-2">
+          <Button variant="ghost" size="md" onClick={() => setTaskToDelete(null)}>
             Cancelar
           </Button>
-          <Button variant="danger" onClick={handleConfirmDelete}>
-            Excluir tarefa
+          <Button variant="danger" size="md" onClick={handleConfirmDelete}>
+            Excluir
           </Button>
-        </Modal.Footer>
+        </div>
       </Modal>
-    </div>
+    </section>
   );
 };
 

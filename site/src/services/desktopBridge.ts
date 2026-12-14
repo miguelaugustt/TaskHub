@@ -39,10 +39,17 @@ export function isRealAutomationAvailable(): boolean {
   return typeof getDesktopBridge()?.runAutomation === "function";
 }
 
-export function showDesktopNotification(title: string, body: string): Promise<{ success: boolean } | null> {
+export async function showDesktopNotification(
+  title: string,
+  body: string,
+): Promise<{ success: boolean } | null> {
   const bridge = getDesktopBridge();
-  if (!bridge?.showNotification) return null;
-  return bridge.showNotification({ title, body });
+  if (bridge?.showNotification) return bridge.showNotification({ title, body });
+
+  // Android/APK: cai para notificação nativa do sistema.
+  const { notifyNative } = await import("./nativeMobile");
+  const delivered = await notifyNative(title, body);
+  return delivered ? { success: true } : null;
 }
 
 export async function runAutomationOnDesktop(

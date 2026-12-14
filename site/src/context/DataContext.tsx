@@ -21,6 +21,10 @@ import {
   runAutomationOnDesktop,
   showDesktopNotification,
 } from "../services/desktopBridge";
+import {
+  isAndroidNative,
+  scheduleTaskReminders,
+} from "../services/nativeMobile";
 
 interface PersistedUserData {
   tasks: Task[];
@@ -586,6 +590,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
         : `${overdueTasks.length} tarefas estão atrasadas: ${taskNames}.`;
 
     showDesktopNotification("Tarefas Atrasadas", message);
+  }, [data.tasks, data.preferences.notifications, user]);
+
+  // Android (APK): agenda lembretes nativos nos horários de vencimento
+  React.useEffect(() => {
+    if (!isAndroidNative() || !user || !data.preferences.notifications) return;
+    void scheduleTaskReminders(data.tasks);
   }, [data.tasks, data.preferences.notifications, user]);
 
   // Dispositivos

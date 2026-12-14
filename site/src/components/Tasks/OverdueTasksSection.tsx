@@ -28,7 +28,7 @@ const PRIORITY_BG: Record<Task["priority"], string> = {
 export const OverdueTasksSection: React.FC<OverdueTasksSectionProps> = ({
   tasks,
   onComplete,
-  _onEdit,
+  onEdit: _onEdit,
   onDelete,
   onReschedule,
 }) => {

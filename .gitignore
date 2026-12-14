@@ -30,3 +30,10 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# Backups locais e ferramentas de agente (não fazem parte do app)
+*.rar
+.agents/
+.kilo/
+windows/.agents/
+windows/skills-lock.json

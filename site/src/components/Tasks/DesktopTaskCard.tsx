@@ -67,9 +67,9 @@ export const DesktopTaskCard: React.FC<DesktopTaskCardProps> = ({
       }`}
       style={{
         borderLeft: `4px solid ${PRIORITY_COLORS[task.priority]}`,
-        background: isOverdue 
-          ? "linear-gradient(135deg, #fff5f5 0%, #ffffff 100%)" 
-          : "var(--surface, #ffffff)",
+        background: isOverdue
+          ? "var(--cv-danger-soft)"
+          : "var(--cv-surface)",
         opacity: isCompleted ? 0.75 : 1,
       }}
     >

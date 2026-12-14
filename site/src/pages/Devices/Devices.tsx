@@ -1,39 +1,22 @@
 import React from "react";
-import {
-  Badge,
-  Button,
-  Card,
-  Col,
-  Dropdown,
-  Form,
-  Modal,
-  Row,
-  Table,
-} from "react-bootstrap";
-import {
-  FaAndroid,
-  FaApple,
-  FaDesktop,
-  FaLinux,
-  FaPlus,
-  FaStar,
-  FaWifi,
-  FaWindows,
-} from "react-icons/fa";
 import type { Device } from "../../types";
 import { useData } from "../../context/DataContext";
 import { useToast } from "../../context/ToastContext";
 import { formatRelativeTime } from "../../utils/date";
 import { sanitizeText } from "../../utils/security";
+import { Button } from "../../components/Native/Button";
+import { Input } from "../../components/Native/Input";
+import { Modal } from "../../components/Native/Modal";
+import { Select } from "../../components/Native/Select";
+import { Switch } from "../../components/Native/Switch";
 
-const OS_META: Record<Device["os"], { label: string; icon: React.ReactNode }> =
-  {
-    windows: { label: "Windows", icon: <FaWindows className="text-primary" /> },
-    android: { label: "Android", icon: <FaAndroid className="text-success" /> },
-    ios: { label: "iOS", icon: <FaApple /> },
-    linux: { label: "Linux", icon: <FaLinux /> },
-    macos: { label: "macOS", icon: <FaApple /> },
-  };
+const OS_META: Record<Device["os"], { label: string }> = {
+  windows: { label: "Windows" },
+  android: { label: "Android" },
+  ios: { label: "iOS" },
+  linux: { label: "Linux" },
+  macos: { label: "macOS" },
+};
 
 function generatePairingCode(): string {
   const bytes = new Uint8Array(3);
@@ -60,9 +43,8 @@ const DevicesPage: React.FC = () => {
   const [newDeviceMaster, setNewDeviceMaster] = React.useState(false);
 
   const [detailsDevice, setDetailsDevice] = React.useState<Device | null>(null);
-  const [deviceToRemove, setDeviceToRemove] = React.useState<Device | null>(
-    null,
-  );
+  const [deviceToRemove, setDeviceToRemove] = React.useState<Device | null>(null);
+  const [deviceToToggle, setDeviceToToggle] = React.useState<Device | null>(null);
 
   const masterDevice = devices.find((d) => d.type === "master");
   const secondaryDevices = devices.filter((d) => d.type === "secondary");
@@ -92,351 +74,386 @@ const DevicesPage: React.FC = () => {
       isActive: true,
     });
 
-    showToast(`Dispositivo "${cleanName}" vinculado com sucesso!`, "success");
+    showToast(`"${cleanName}" vinculado com sucesso.`, "success");
     setPairModalOpen(false);
   };
 
   const handleConfirmRemove = () => {
     if (!deviceToRemove) return;
     removeDevice(deviceToRemove.id);
-    showToast(`Dispositivo "${deviceToRemove.name}" desvinculado.`, "info");
+    showToast(`"${deviceToRemove.name}" desvinculado.`, "info");
     setDeviceToRemove(null);
   };
 
+  const handleConfirmToggle = () => {
+    if (!deviceToToggle) return;
+    toggleDeviceConnection(deviceToToggle.id);
+    showToast(
+      deviceToToggle.connected
+        ? `"${deviceToToggle.name}" desconectado.`
+        : `"${deviceToToggle.name}" reconectado.`,
+      "info",
+    );
+    setDeviceToToggle(null);
+  };
+
   return (
-    <div className="animate-fade-in-down">
-      <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+    <section className="animate-fade-in-down" aria-labelledby="devices-title">
+      <header
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "flex-end",
+          gap: "16px",
+          marginBottom: "22px",
+        }}
+      >
         <div>
-          <h1 className="page-title mb-1">Meus Dispositivos</h1>
-          <p className="page-subtitle mb-0">
-            Gerencie os dispositivos pareados e o computador principal de
-            execução
+          <h1 id="devices-title" className="page-title">
+            Meus Dispositivos
+          </h1>
+          <p className="page-subtitle mt-1">
+            Acompanhe quais computadores e celulares estão conectados ao seu espaço
           </p>
         </div>
-        <Button variant="primary" onClick={handleOpenPair}>
-          <FaPlus className="me-1" />
-          Vincular dispositivo
-        </Button>
-      </div>
 
-      {/* Dispositivo Principal */}
-      <Card className="mb-4 th-master-device-card">
-        <Card.Body>
-          <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
-            <div className="d-flex align-items-center gap-3">
-              <div className="stat-card-icon primary">
-                <FaWifi />
+        <button
+          type="button"
+          className="th-btn th-btn-accent"
+          style={{ padding: "0 18px" }}
+          onClick={handleOpenPair}
+        >
+          + Vincular dispositivo
+        </button>
+      </header>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+        {/* Dispositivo Principal */}
+        <article
+          className="cv-focus-card"
+          style={{ borderLeftColor: "var(--cv-primary)" }}
+          aria-labelledby="master-device-heading"
+        >
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "16px",
+            }}
+          >
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
+                <span className="cv-chip cv-chip-primary">★ Dispositivo principal</span>
+                {masterDevice && (
+                  <span className={`cv-chip ${masterDevice.connected ? "cv-chip-success" : "cv-chip-urgente"}`}>
+                    <span className={`cv-live-dot ${masterDevice.connected ? "" : "is-offline"}`} aria-hidden="true" />
+                    {masterDevice.connected ? "Online agora" : "Offline"}
+                  </span>
+                )}
               </div>
-              <div>
-                <div className="d-flex align-items-center gap-2">
-                  <h5 className="mb-0">Dispositivo Principal</h5>
-                  <Badge bg="primary">
-                    <FaStar className="me-1" size={10} /> Master
-                  </Badge>
-                </div>
-                <p className="mb-0 text-muted mt-1">
-                  {masterDevice ? (
-                    <>
-                      <strong>{masterDevice.name}</strong> &bull;{" "}
-                      {OS_META[masterDevice.os].label}
-                      {masterDevice.agentVersion
-                        ? ` • App v${masterDevice.agentVersion}`
-                        : ""}
-                    </>
-                  ) : (
-                    "Nenhum dispositivo principal definido"
-                  )}
-                </p>
-              </div>
+
+              <h2 id="master-device-heading" className="cv-display" style={{ margin: "0 0 4px", fontSize: "1.35rem" }}>
+                {masterDevice ? masterDevice.name : "Nenhum dispositivo principal definido"}
+              </h2>
+
+              <p className="mb-0 small text-muted">
+                {masterDevice ? (
+                  <>
+                    {OS_META[masterDevice.os].label}
+                    {masterDevice.agentVersion ? ` · App v${masterDevice.agentVersion}` : ""} ·
+                    última atividade: {formatRelativeTime(masterDevice.lastConnected)}
+                  </>
+                ) : (
+                  "Defina um computador principal para executar suas automações."
+                )}
+              </p>
             </div>
 
             {masterDevice && (
-              <div className="text-sm-end">
-                <Badge
-                  bg={masterDevice.connected ? "success" : "danger"}
-                  className="mb-1"
-                >
-                  {masterDevice.connected ? "Online" : "Offline"}
-                </Badge>
-                <div className="small text-muted">
-                  Última conexão:{" "}
-                  {formatRelativeTime(masterDevice.lastConnected)}
-                </div>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 <Button
-                  variant="link"
+                  variant="outline"
                   size="sm"
-                  className="p-0 mt-1 text-decoration-none"
-                  onClick={() => toggleDeviceConnection(masterDevice.id)}
+                  onClick={() => setDetailsDevice(masterDevice)}
                 >
-                  {masterDevice.connected ? "Simular desconexão" : "Reconectar"}
+                  Detalhes
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setDeviceToToggle(masterDevice)}
+                >
+                  {masterDevice.connected ? "Desconectar" : "Reconectar"}
                 </Button>
               </div>
             )}
           </div>
-        </Card.Body>
-      </Card>
+        </article>
 
-      {/* Dispositivos Secundários */}
-      <Card className="mb-4">
-        <Card.Header className="d-flex justify-content-between align-items-center">
-          <h5 className="mb-0">Dispositivos Secundários</h5>
-          <Badge bg="secondary">{secondaryDevices.length}</Badge>
-        </Card.Header>
-        <Card.Body className="p-0">
+        {/* Dispositivos Secundários */}
+        <article className="th-card p-4" aria-labelledby="secondary-devices-heading">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+            <h2 id="secondary-devices-heading" className="cv-display" style={{ margin: 0, fontSize: "1.2rem" }}>
+              Dispositivos secundários
+            </h2>
+            <span className="cv-chip cv-chip-baixa cv-tabular">{secondaryDevices.length}</span>
+          </div>
+
           {secondaryDevices.length === 0 ? (
-            <div className="empty-state py-4">
-              <div className="empty-state-icon">
-                <FaDesktop />
-              </div>
-              <p className="text-muted mb-2">
-                Nenhum dispositivo secundário vinculado.
+            <div className="text-center py-4">
+              <p className="cv-display mb-1" style={{ fontSize: "1.1rem" }}>
+                Nenhum outro dispositivo vinculado
               </p>
-              <Button
-                size="sm"
-                variant="outline-primary"
-                onClick={handleOpenPair}
-              >
-                <FaPlus className="me-1" /> Vincular agora
+              <p className="text-muted small mb-3">
+                Pareie outro computador ou celular para acompanhar suas tarefas em qualquer tela.
+              </p>
+              <Button variant="outline" size="sm" onClick={handleOpenPair}>
+                Gerar código de pareamento
               </Button>
             </div>
           ) : (
-            <Table responsive hover className="mb-0 align-middle">
-              <thead>
-                <tr>
-                  <th>Dispositivo</th>
-                  <th>Sistema</th>
-                  <th>Status</th>
-                  <th>Última conexão</th>
-                  <th className="text-end">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {secondaryDevices.map((device) => (
-                  <tr key={device.id}>
-                    <td className="fw-semibold">{device.name}</td>
-                    <td>
-                      <span className="d-inline-flex align-items-center gap-2">
-                        {OS_META[device.os].icon}
-                        {OS_META[device.os].label}
-                      </span>
-                    </td>
-                    <td>
-                      <Badge bg={device.connected ? "success" : "secondary"}>
-                        {device.connected ? "Conectado" : "Desconectado"}
-                      </Badge>
-                    </td>
-                    <td className="text-muted">
-                      {formatRelativeTime(device.lastConnected)}
-                    </td>
-                    <td className="text-end">
-                      <Dropdown align="end">
-                        <Dropdown.Toggle
-                          variant="outline-secondary"
-                          size="sm"
-                          aria-label={`Ações para ${device.name}`}
-                        >
-                          ⋮
-                        </Dropdown.Toggle>
-                        <Dropdown.Menu>
-                          <Dropdown.Item
-                            onClick={() => setDetailsDevice(device)}
-                          >
-                            Detalhes
-                          </Dropdown.Item>
-                          <Dropdown.Item
-                            onClick={() => toggleDeviceConnection(device.id)}
-                          >
-                            {device.connected ? "Desconectar" : "Conectar"}
-                          </Dropdown.Item>
-                          <Dropdown.Item
-                            onClick={() => {
-                              setMasterDevice(device.id);
-                              showToast(
-                                `${device.name} agora é o dispositivo principal.`,
-                                "success",
-                              );
-                            }}
-                          >
-                            Definir como Principal
-                          </Dropdown.Item>
-                          <Dropdown.Divider />
-                          <Dropdown.Item
-                            className="text-danger"
-                            onClick={() => setDeviceToRemove(device)}
-                          >
-                            Desvincular
-                          </Dropdown.Item>
-                        </Dropdown.Menu>
-                      </Dropdown>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          )}
-        </Card.Body>
-      </Card>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              {secondaryDevices.map((device) => (
+                <div
+                  key={device.id}
+                  className="cv-task-row"
+                  style={{ flexWrap: "wrap" }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: "200px" }}>
+                    <span
+                      className={`cv-live-dot ${device.connected ? "" : "is-offline"}`}
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{device.name}</div>
+                      <div className="small text-muted">
+                        {OS_META[device.os].label} · {device.connected ? "Conectado" : "Desconectado"} ·{" "}
+                        {formatRelativeTime(device.lastConnected)}
+                      </div>
+                    </div>
+                  </div>
 
-      {/* Status Geral */}
-      <Row className="g-3">
-        <Col xs={12} md={4}>
-          <div className="stat-card text-center">
-            <div className="stat-card-title">Online</div>
-            <div className="stat-card-value text-success">
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setMasterDevice(device.id);
+                        showToast(`"${device.name}" agora é o dispositivo principal.`, "success");
+                      }}
+                    >
+                      Tornar principal
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDeviceToToggle(device)}
+                    >
+                      {device.connected ? "Desconectar" : "Conectar"}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDetailsDevice(device)}
+                    >
+                      Detalhes
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      style={{ color: "var(--cv-danger-ink)" }}
+                      onClick={() => setDeviceToRemove(device)}
+                    >
+                      Remover
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
+
+        {/* Resumo */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+            gap: "12px",
+          }}
+        >
+          <div className="th-card p-3">
+            <div className="cv-stat-label">Online</div>
+            <div className="cv-display cv-tabular" style={{ fontSize: "1.65rem", fontWeight: 700, color: "var(--cv-success-ink)" }}>
               {devices.filter((d) => d.connected).length}
             </div>
           </div>
-        </Col>
-        <Col xs={12} md={4}>
-          <div className="stat-card text-center">
-            <div className="stat-card-title">Offline</div>
-            <div className="stat-card-value text-danger">
+          <div className="th-card p-3">
+            <div className="cv-stat-label">Offline</div>
+            <div className="cv-display cv-tabular" style={{ fontSize: "1.65rem", fontWeight: 700 }}>
               {devices.filter((d) => !d.connected).length}
             </div>
           </div>
-        </Col>
-        <Col xs={12} md={4}>
-          <div className="stat-card text-center">
-            <div className="stat-card-title">Total pareados</div>
-            <div className="stat-card-value text-primary">{devices.length}</div>
-          </div>
-        </Col>
-      </Row>
-
-      {/* Modal Vincular Dispositivo */}
-      <Modal
-        show={pairModalOpen}
-        onHide={() => setPairModalOpen(false)}
-        centered
-      >
-        <Form onSubmit={handleAddDevice}>
-          <Modal.Header closeButton>
-            <Modal.Title>Vincular Novo Dispositivo</Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            <div className="p-3 rounded border text-center mb-3">
-              <small className="text-muted d-block mb-1">
-                Código temporário de pareamento
-              </small>
-              <div className="fs-3 fw-bold letter-spacing-2 text-primary">
-                {pairingCode}
-              </div>
+          <div className="th-card p-3">
+            <div className="cv-stat-label">Total pareados</div>
+            <div className="cv-display cv-tabular" style={{ fontSize: "1.65rem", fontWeight: 700 }}>
+              {devices.length}
             </div>
+          </div>
+        </div>
+      </div>
 
-            <Form.Group className="mb-3" controlId="deviceName">
-              <Form.Label>Nome do dispositivo *</Form.Label>
-              <Form.Control
-                type="text"
-                placeholder="Ex.: Notebook Pessoal"
-                value={newDeviceName}
-                onChange={(e) => setNewDeviceName(e.target.value)}
-                maxLength={60}
-                required
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3" controlId="deviceOs">
-              <Form.Label>Sistema operacional</Form.Label>
-              <Form.Select
-                value={newDeviceOs}
-                onChange={(e) => setNewDeviceOs(e.target.value as Device["os"])}
-              >
-                <option value="windows">Windows</option>
-                <option value="linux">Linux</option>
-                <option value="macos">macOS</option>
-                <option value="android">Android</option>
-                <option value="ios">iOS</option>
-              </Form.Select>
-            </Form.Group>
-
-            <Form.Check
-              type="switch"
-              id="deviceMasterSwitch"
-              label="Definir como dispositivo principal"
-              checked={newDeviceMaster}
-              onChange={(e) => setNewDeviceMaster(e.target.checked)}
-            />
-          </Modal.Body>
-          <Modal.Footer>
-            <Button
-              variant="outline-secondary"
-              onClick={() => setPairModalOpen(false)}
+      {/* Pairing modal */}
+      <Modal
+        isOpen={pairModalOpen}
+        onClose={() => setPairModalOpen(false)}
+        title="Vincular novo dispositivo"
+        size="md"
+      >
+        <form onSubmit={handleAddDevice}>
+          <div
+            className="p-3 mb-3 text-center"
+            style={{
+              background: "var(--cv-surface-soft)",
+              border: "1px solid var(--cv-border)",
+              borderRadius: "var(--r-md)",
+            }}
+          >
+            <small className="text-muted d-block mb-1">Código temporário de pareamento</small>
+            <div
+              className="cv-mono cv-tabular fw-bold"
+              style={{ fontSize: "1.65rem", letterSpacing: "0.22em", color: "var(--cv-primary)" }}
             >
+              {pairingCode}
+            </div>
+          </div>
+
+          <div className="mb-3">
+            <label className="d-block fw-semibold small mb-1">Nome do dispositivo *</label>
+            <Input
+              placeholder="Ex.: Notebook Pessoal"
+              value={newDeviceName}
+              onChange={(e) => setNewDeviceName(e.target.value)}
+              maxLength={60}
+              required
+              fullWidth
+            />
+          </div>
+
+          <div className="mb-3">
+            <label className="d-block fw-semibold small mb-1">Sistema operacional</label>
+            <Select
+              options={[
+                { value: "windows", label: "Windows" },
+                { value: "linux", label: "Linux" },
+                { value: "macos", label: "macOS" },
+                { value: "android", label: "Android" },
+                { value: "ios", label: "iOS" },
+              ]}
+              value={newDeviceOs}
+              onChange={(e) => setNewDeviceOs(e.target.value as Device["os"])}
+              fullWidth
+            />
+          </div>
+
+          <div className="mb-4">
+            <label className="d-flex align-items-center gap-2 cursor-pointer mb-0 small">
+              <Switch
+                checked={newDeviceMaster}
+                onChange={(e) => setNewDeviceMaster(e.target.checked)}
+              />
+              Definir como dispositivo principal
+            </label>
+          </div>
+
+          <div className="d-flex justify-content-end gap-2">
+            <Button type="button" variant="ghost" size="md" onClick={() => setPairModalOpen(false)}>
               Cancelar
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" size="md">
               Concluir pareamento
             </Button>
-          </Modal.Footer>
-        </Form>
+          </div>
+        </form>
       </Modal>
 
-      {/* Modal Detalhes */}
+      {/* Details modal */}
       <Modal
-        show={!!detailsDevice}
-        onHide={() => setDetailsDevice(null)}
-        centered
+        isOpen={!!detailsDevice}
+        onClose={() => setDetailsDevice(null)}
+        title="Detalhes do dispositivo"
+        size="sm"
       >
-        <Modal.Header closeButton>
-          <Modal.Title>Detalhes do Dispositivo</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          {detailsDevice && (
-            <div className="d-flex flex-column gap-2">
-              <div>
-                <strong>Nome:</strong> {detailsDevice.name}
-              </div>
-              <div>
-                <strong>Tipo:</strong>{" "}
-                {detailsDevice.type === "master" ? "Principal" : "Secundário"}
-              </div>
-              <div>
-                <strong>Sistema:</strong> {OS_META[detailsDevice.os].label}
-              </div>
-              <div>
-                <strong>Versão do app:</strong>{" "}
-                {detailsDevice.agentVersion || "N/A"}
-              </div>
-              <div>
-                <strong>Última atividade:</strong>{" "}
-                {formatRelativeTime(detailsDevice.lastConnected)}
-              </div>
+        {detailsDevice && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <div className="d-flex justify-content-between">
+              <span className="text-muted">Nome</span>
+              <span className="fw-semibold">{detailsDevice.name}</span>
             </div>
-          )}
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="primary" onClick={() => setDetailsDevice(null)}>
-            Fechar
-          </Button>
-        </Modal.Footer>
+            <div className="d-flex justify-content-between">
+              <span className="text-muted">Papel</span>
+              <span>{detailsDevice.type === "master" ? "Principal" : "Secundário"}</span>
+            </div>
+            <div className="d-flex justify-content-between">
+              <span className="text-muted">Sistema</span>
+              <span>{OS_META[detailsDevice.os].label}</span>
+            </div>
+            <div className="d-flex justify-content-between">
+              <span className="text-muted">Versão do app</span>
+              <span className="cv-tabular">{detailsDevice.agentVersion || "N/A"}</span>
+            </div>
+            <div className="d-flex justify-content-between">
+              <span className="text-muted">Última atividade</span>
+              <span>{formatRelativeTime(detailsDevice.lastConnected)}</span>
+            </div>
+          </div>
+        )}
       </Modal>
 
-      {/* Modal Confirmar Desvinculação */}
+      {/* Remote connection confirmation */}
       <Modal
-        show={!!deviceToRemove}
-        onHide={() => setDeviceToRemove(null)}
-        centered
+        isOpen={!!deviceToToggle}
+        onClose={() => setDeviceToToggle(null)}
+        title={deviceToToggle?.connected ? "Desconectar dispositivo" : "Reconectar dispositivo"}
+        size="sm"
       >
-        <Modal.Header closeButton>
-          <Modal.Title>Desvincular Dispositivo</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          Deseja remover o acesso do dispositivo{" "}
-          <strong>{deviceToRemove?.name}</strong>?
-        </Modal.Body>
-        <Modal.Footer>
-          <Button
-            variant="outline-secondary"
-            onClick={() => setDeviceToRemove(null)}
-          >
+        <p className="mb-4">
+          {deviceToToggle?.connected
+            ? `Desconectar "${deviceToToggle?.name}" agora? Ele deixará de receber comandos até ser reconectado.`
+            : `Reconectar "${deviceToToggle?.name}" para sincronizar tarefas e automações?`}
+        </p>
+        <div className="d-flex justify-content-end gap-2">
+          <Button variant="ghost" size="md" onClick={() => setDeviceToToggle(null)}>
             Cancelar
           </Button>
-          <Button variant="danger" onClick={handleConfirmRemove}>
+          <Button variant="primary" size="md" onClick={handleConfirmToggle}>
+            Confirmar
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Remove confirmation */}
+      <Modal
+        isOpen={!!deviceToRemove}
+        onClose={() => setDeviceToRemove(null)}
+        title="Desvincular dispositivo"
+        size="sm"
+      >
+        <p className="mb-4">
+          Remover o acesso de <strong>{deviceToRemove?.name}</strong>? Você poderá vinculá-lo novamente depois com um novo código.
+        </p>
+        <div className="d-flex justify-content-end gap-2">
+          <Button variant="ghost" size="md" onClick={() => setDeviceToRemove(null)}>
+            Cancelar
+          </Button>
+          <Button variant="danger" size="md" onClick={handleConfirmRemove}>
             Desvincular
           </Button>
-        </Modal.Footer>
+        </div>
       </Modal>
-    </div>
+    </section>
   );
 };
 

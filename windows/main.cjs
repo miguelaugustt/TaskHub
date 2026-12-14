@@ -10,16 +10,20 @@ const {
   screen,
   session,
   shell,
+  Tray,
 } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+
+const { autoUpdater } = require("electron-updater");
 
 const APP_SCHEME = "taskhub";
 const APP_HOST = "app";
 const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 const DEV_URL = process.env.TASKHUB_DEV_URL || "http://127.0.0.1:3000";
 const useDevServer = !app.isPackaged && process.env.TASKHUB_DEV === "1";
+
 const isSmokeTest = process.env.TASKHUB_SMOKE === "1";
 const isHiddenTest = process.env.TASKHUB_HIDDEN === "1";
 
@@ -86,6 +90,60 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow = null;
+let tray = null;
+let manualUpdateCheck = false;
+
+// Auto-updater config
+autoUpdater.allowPrerelease = false;
+autoUpdater.autoDownload = true;
+autoUpdater.autoInstallOnAppQuit = true;
+
+// Auto-updater event listeners
+autoUpdater.on("update-available", () => {
+  if (manualUpdateCheck) {
+    showNotification("Atualização encontrada", "Uma nova versão está sendo baixada.");
+  }
+});
+
+autoUpdater.on("update-not-available", () => {
+  if (manualUpdateCheck) {
+    showNotification("Atualização", "Você está na última versão.");
+  }
+});
+
+autoUpdater.on("error", (error) => {
+  console.error("Erro no atualizador:", error);
+  if (manualUpdateCheck) {
+    showNotification("Erro de atualização", String(error?.message || error));
+  }
+});
+
+autoUpdater.on("update-downloaded", (info) => {
+  console.log("Atualização baixada:", info);
+  showNotification("Pronto para atualizar", "Reinicie o aplicativo para instalar a atualização.");
+});
+
+function checkForUpdates({ manual = false } = {}) {
+  if (!app.isPackaged) {
+    if (manual) {
+      showNotification(
+        "Verificar atualizações",
+        "A verificação automática só está disponível na versão instalada do aplicativo.",
+      );
+    }
+    return;
+  }
+  manualUpdateCheck = manual;
+  try {
+    autoUpdater.checkForUpdates();
+  } catch (err) {
+    manualUpdateCheck = false;
+    console.error("Falha ao verificar atualizações:", err);
+    if (manual) {
+      showNotification("Falha ao verificar atualizações", String(err.message || err));
+    }
+  }
+}
 
 function siteRoot() {
   return app.isPackaged
@@ -282,6 +340,14 @@ function showNotification(title, body) {
   }
 }
 
+
+
+function showAutomationFailureNotification(id, error) {
+  const title = "Automação falhou";
+  const body = error || "Ocorreu um erro desconhecido";
+  showNotification(title, body);
+}
+
 function isInternalNavigation(rawUrl) {
   try {
     const url = new URL(rawUrl);
@@ -427,6 +493,7 @@ function runAutomationScript(request) {
     const executedAt = new Date().toISOString();
 
     if (validated.error) {
+      showAutomationFailureNotification(request.id, validated.error);
       resolve({
         ok: false,
         exitCode: null,
@@ -485,6 +552,14 @@ function runAutomationScript(request) {
         parts.push(
           `[TaskHub] Script finalizado com código ${code ?? "desconhecido"}.`,
         );
+      }
+
+      // Show notification on failure (not just validation errors)
+      if (!ok) {
+        const errorMsg = timedOut
+          ? "Tempo limite excedido."
+          : error || `Código de saída: ${code ?? "desconhecido"}`;
+        showAutomationFailureNotification(validated.key, errorMsg);
       }
 
       resolve({
@@ -565,6 +640,42 @@ function registerAutomationIpc() {
 }
 
 function createWindow() {
+  // Create tray icon (guarded to only create once)
+  if (!tray) {
+    const trayIconPath = path.join(__dirname, "build", "icon.png");
+    tray = new Tray(trayIconPath);
+
+    const trayMenu = Menu.buildFromTemplate([
+      {
+        label: "Abrir",
+        click: () => {
+          if (mainWindow) {
+            mainWindow.show();
+            mainWindow.focus();
+          }
+        },
+      },
+      {
+        label: "Verificar atualizações",
+        click: () => checkForUpdates({ manual: true }),
+      },
+      { type: "separator" },
+      {
+        label: "Sair",
+        click: () => app.quit(),
+      },
+    ]);
+
+    tray.setContextMenu(trayMenu);
+    tray.setToolTip("TaskHub");
+    tray.on("click", () => {
+      if (mainWindow) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    });
+  }
+
   const { options, maximized } = initialWindowOptions();
   mainWindow = new BrowserWindow(options);
 
@@ -991,6 +1102,10 @@ if (!hasSingleInstanceLock) {
     registerAppProtocol();
     registerAutomationIpc();
     registerNotificationIpc();
+
+    // Check for updates on startup (after window is created)
+    checkForUpdates();
+
     createWindow();
 
     app.on("activate", () => {

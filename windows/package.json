@@ -20,6 +20,11 @@
   },
   "build": {
     "appId": "com.miguelaugustt.taskhub",
+    "publish": {
+      "provider": "github",
+      "owner": "miguelaugustt",
+      "repo": "TaskHub"
+    },
     "productName": "TaskHub",
     "copyright": "Copyright © 2026 TaskHub",
     "asar": true,
@@ -66,5 +71,8 @@
       "runAfterFinish": true,
       "artifactName": "TaskHub-Setup-${version}.${ext}"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
