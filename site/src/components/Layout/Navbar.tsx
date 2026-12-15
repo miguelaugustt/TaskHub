@@ -71,6 +71,26 @@ const IconMore = () => (
   </svg>
 );
 
+const IconRefresh = ({ spinning = false }: { spinning?: boolean }) => (
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.85"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    className={spinning ? "cv-sync-icon-spinning" : undefined}
+  >
+    <path d="M20 11a8.1 8.1 0 0 0-14.7-3L4 10" />
+    <path d="M4 4v6h6" />
+    <path d="M4 13a8.1 8.1 0 0 0 14.7 3L20 14" />
+    <path d="M20 20v-6h-6" />
+  </svg>
+);
+
 const NAV_ITEMS: NavItemDef[] = [
   { path: "/dashboard", label: "Início", group: "rotina", icon: <IconHome /> },
   { path: "/tasks", label: "Tarefas", group: "rotina", icon: <IconTasks /> },
@@ -87,11 +107,12 @@ const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { tasks, devices } = useData();
+  const { tasks, devices, triggerSync } = useData();
 
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [drawerTab, setDrawerTab] = React.useState<"notifications" | "history">("notifications");
   const [moreOpen, setMoreOpen] = React.useState(false);
+  const [isSyncing, setIsSyncing] = React.useState(false);
 
   if (
     !isAuthenticated ||
@@ -114,6 +135,16 @@ const Navbar: React.FC = () => {
     setMoreOpen(false);
     logout();
     navigate("/login", { replace: true });
+  };
+
+  const handleSync = async () => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    try {
+      await triggerSync();
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   const openActivity = (tab: "notifications" | "history") => {
@@ -179,6 +210,18 @@ const Navbar: React.FC = () => {
         {/* Ações rápidas e perfil no rodapé da sidebar */}
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", paddingTop: "12px", borderTop: "1px solid var(--cv-border)" }}>
           <div style={{ display: "flex", gap: "8px" }}>
+            <button
+              type="button"
+              className="th-btn th-btn-ghost"
+              style={{ minHeight: "40px", padding: "0 10px" }}
+              onClick={() => void handleSync()}
+              disabled={isSyncing}
+              aria-label="Atualizar dados"
+              title="Enviar e receber alterações"
+            >
+              <IconRefresh spinning={isSyncing} />
+              <span>Atualizar</span>
+            </button>
             <button
               type="button"
               className="th-btn th-btn-ghost flex-grow-1"
@@ -250,6 +293,16 @@ const Navbar: React.FC = () => {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <button
+            type="button"
+            className="th-icon-btn"
+            onClick={() => void handleSync()}
+            disabled={isSyncing}
+            aria-label="Atualizar dados"
+            title="Enviar e receber alterações"
+          >
+            <IconRefresh spinning={isSyncing} />
+          </button>
           <button
             type="button"
             className="th-icon-btn"

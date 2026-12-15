@@ -108,6 +108,8 @@ button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 a { text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--cv-accent) !important; outline-offset: 3px; }
+.cv-sync-icon-spinning { animation: cv-sync-spin 800ms linear infinite; }
+@keyframes cv-sync-spin { to { transform: rotate(360deg); } }
 
 .cv-shell { min-height: 100dvh; background: var(--cv-bg); }
 .cv-shell-body { min-height: 100dvh; min-width: 0; }
