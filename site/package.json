@@ -1,7 +1,7 @@
 {
   "name": "taskhub",
   "version": "1.2.0",
-  "description": "TaskHub - Gerenciador Inteligente de Tarefas, Automações e Controle Remoto",
+  "description": "TaskHub - gerenciador de tarefas, automacoes e sincronizacao entre dispositivos (interface web compartilhada por Web, Windows e Android)",
   "private": true,
   "type": "module",
   "scripts": {

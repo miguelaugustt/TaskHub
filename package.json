@@ -3,7 +3,7 @@
   "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "TaskHub - aplicativo Windows Desktop, Web e Android",
+  "description": "TaskHub - gerenciador de tarefas, automacoes e sincronizacao entre dispositivos para Web, Windows e Android",
   "scripts": {
     "dev": "npm --prefix site run dev",
     "build": "npm --prefix site run build",

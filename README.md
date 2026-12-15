@@ -1,171 +1,246 @@
 # TaskHub
 
-> **TaskHub — Gerenciador Inteligente de Tarefas, Automações e Controle Remoto**
+> **Gerenciador de tarefas, automações e sincronização entre dispositivos** — Web, Windows e Android.
 
-O projeto está organizado especificamente para **Windows Desktop**, utilizando Electron empacotado com o build do aplicativo.
+O TaskHub é um aplicativo de produtividade que reúne tarefas, calendário, automações e
+sincronização entre aparelhos em uma única interface. O mesmo código React é usado em
+três alvos, com manifest PWA no site:
+
+- **Web** — roda no navegador (com manifest PWA configurado).
+- **Windows** — app desktop em Electron, com instalador NSIS e execução real de scripts.
+- **Android** — app nativo em Capacitor (WebView), com notificações locais.
+
+O app funciona **100% offline no modo local** (sem servidor) e, opcionalmente, usa o
+**Supabase** para contas e sincronização entre dispositivos.
+
+**Versão atual:** `1.2.0`
+
+---
+
+## ✨ Principais recursos
+
+### Tarefas e organização
+- Criação, edição e exclusão de tarefas com prioridade, categoria, status e vencimento.
+- Dashboard com visão geral, tarefas atrasadas e próximas tarefas.
+- Calendário com as tarefas organizadas por dia.
+- Busca, filtros e paginação nas listas.
+- Tema claro ("Papel & Linho") e escuro ("Carvão & Pergaminho").
+- Layout responsivo: sidebar no desktop e barra inferior no celular (alvos de toque ≥ 44 px).
+
+### Automações
+- Cadastro de automações com horário e dias de execução.
+- No **Windows**, executa de verdade `.bat`, `.cmd` e `.ps1`, com:
+  - caminho absoluto validado e permissão `execute`;
+  - timeout de 5 minutos e saída limitada;
+  - notificação nativa quando uma execução falha.
+- No **site/Android**, as automações são gerenciadas, mas scripts locais não são executados.
+
+### Sincronização e dispositivos
+- Conta **local** (offline) ou conta **Supabase**.
+- Sincronização incremental entre aparelhos, com eventos de Realtime.
+- **Fila offline** por usuário (IndexedDB): as alterações pendentes são reenviadas quando
+  a conexão volta e o app está aberto.
+- Página de **Dispositivos** para acompanhar os aparelhos vinculados à conta.
+
+### Notificações
+- **Windows:** notificações nativas do Electron.
+- **Android:** lembretes locais (vencimento, atraso e alarme de 5 minutos antes).
+- **Web:** recursos de notificação do navegador.
+
+### Segurança
+- Senhas locais com **PBKDF2-HMAC-SHA256** (600 mil iterações).
+- Bloqueio temporário após 5 tentativas de login.
+- **RLS** (Row Level Security) em todas as tabelas do Supabase.
+- Electron com `contextIsolation`, `sandbox` e sem Node.js no renderer.
+- CSP restritiva no site e no app Windows.
+- Credenciais e keystores ficam fora do Git (`.env`, `keystore.properties`, `*.jks`).
+
+---
+
+## 🧱 Tecnologias
+
+| Camada | Stack |
+|--------|-------|
+| Interface | React 18, TypeScript, Vite 8, React Router 7, Bootstrap 5 |
+| Estado e dados | Context API, IndexedDB (`idb`), Supabase JS |
+| Desktop | Electron 45, electron-builder (NSIS), electron-updater |
+| Android | Capacitor 9, `@capacitor/local-notifications`, `@capacitor/preferences` |
+| Backend (opcional) | Supabase (PostgreSQL, RLS, Realtime, Auth) |
+| Testes e qualidade | ESLint, TypeScript, testes com `tsx`/PGlite |
 
 ---
 
 ## 📁 Estrutura
 
-```
+```text
 TaskHub/
-├── windows/                 # Aplicativo desktop (Electron + NSIS)
-│   ├── main.cjs             # Janela, protocolo app:// e segurança
+├── site/                     # app React + Vite (fonte compartilhada por todas as plataformas)
+│   ├── src/
+│   │   ├── pages/            # Dashboard, Tasks, Calendar, Automations, Devices, Settings, Auth
+│   │   ├── components/       # componentes nativos, layout, tarefas e marca
+│   │   ├── context/          # Auth, Data, Theme e Toast
+│   │   ├── services/         # Supabase, sync, cache, bridges desktop/mobile
+│   │   ├── styles/           # design system "Caderno Vivo"
+│   │   └── utils/            # datas e segurança (PBKDF2)
+│   ├── public/               # ícones, fontes e manifest PWA
+│   ├── tests/                # testes de isolamento e sincronização
+│   └── dist/                 # build gerado (não versionado)
+├── windows/                  # Electron + instalador NSIS
+│   ├── main.cjs              # janela, protocolo interno, IPC, tray e auto-update
 │   ├── preload.cjs
-│   ├── scripts/
-│   │   ├── dev.cjs          # Sobe o site + Electron
-│   │   └── smoke.cjs        # Teste automatizado
-│   ├── build/               # Ícones .png/.ico
-│   ├── package.json
-│   └── release/             # Instalador gerado
-├── supabase/
-│   └── schema.sql           # Tabelas, RLS, trigger e RPC
-├── package.json             # Scripts principais
-└── README.md
+│   ├── scripts/              # dev e smoke test
+│   ├── build/                # ícones .png/.ico
+│   └── release/              # instalador gerado (não versionado)
+├── android/                  # projeto Capacitor/Android
+│   ├── app/                  # projeto nativo gerado pelo Capacitor
+│   ├── scripts/              # geração de ícones e splash
+│   └── release/              # APK de distribuição (não versionado)
+├── supabase/                 # schema.sql, migrações e usage.sql
+├── capacitor.config.ts       # configuração do Android (webDir: site/dist)
+├── package.json              # scripts que orquestram as três plataformas
+├── LEIA-ME.txt               # guia rápido
+├── PROJECT_STATUS.md         # status detalhado do projeto
+└── AUDIT_REPORT.md           # auditoria técnica (histórico)
 ```
 
 ---
 
-## 🛠️ Requisitos
+## 🚀 Como usar
 
-- Node.js 18+ (recomendado 20+)
-- npm 9+
-- Windows 10/11 para gerar o instalador
+### Pré-requisitos
 
----
+- **Node.js 20+** e **npm 9+**.
+- **Windows 10/11** para gerar o instalador do app desktop.
+- Para compilar o Android: **JDK 21**, **Android SDK** com `platforms;android-37.0`,
+  `build-tools;37.0.0` e `platform-tools` (opcional: Android Studio).
 
-## 🪟 Aplicativo Windows
+### 1. Rodar o site (desenvolvimento)
 
-### Instalar dependências
+Na raiz do projeto:
 
-```bash
-npm install --prefix windows
+```powershell
+npm install --prefix site
+npm run dev
 ```
 
-### Desenvolvimento
+Acesse <http://127.0.0.1:3000>. O app inicia vazio — clique em **Criar conta** para
+registrar seu usuário. Sem as variáveis do Supabase, tudo funciona no modo local.
 
-```bash
-npm run windows:dev
+Para gerar o build de produção do site:
+
+```powershell
+npm run build      # saída em site/dist
 ```
 
-Esse comando inicia o site em `http://127.0.0.1:3000` e abre a janela do aplicativo.
+### 2. Usar o aplicativo (primeiros passos)
 
-### Gerar o instalador
+1. **Crie uma conta** na tela de registro (local ou Supabase, conforme a configuração).
+2. No **Dashboard**, acompanhe o resumo, as tarefas atrasadas e as próximas.
+3. Em **Tarefas**, crie/edite tarefas com prioridade, categoria, status e vencimento.
+4. Em **Calendário**, veja a distribuição das tarefas por dia.
+5. Em **Automações**, cadastre horários (no Windows, scripts `.bat`/`.cmd`/`.ps1`).
+6. Em **Dispositivos**, acompanhe os aparelhos vinculados à conta.
+7. Em **Configurações**, ajuste tema, sincronização e preferências.
 
-```bash
-npm run windows:build
+### 3. Aplicativo Windows
+
+```powershell
+npm run windows:install   # instala dependências do Electron (primeira vez)
+npm run windows:dev       # abre o app em modo desenvolvimento
+npm run windows:build     # gera o instalador NSIS
 ```
 
-O instalador será criado em:
+O instalador é gerado em:
 
+```text
+windows\release\TaskHub-Setup-1.2.0.exe
 ```
-windows/release/TaskHub-Setup-1.2.0.exe
-```
 
-O `.exe` é um instalador NSIS com:
+O app é NSIS, por usuário, permite escolher a pasta, cria atalhos e preserva os dados
+ao desinstalar. Os dados locais ficam em `%APPDATA%\TaskHub`.
 
-- escolha da pasta de instalação;
-- atalho na área de trabalho e no menu Iniciar;
-- desinstalador;
-- dados preservados ao desinstalar.
+Teste automatizado do Electron:
 
-### Teste automatizado
-
-```bash
+```powershell
 npm run windows:smoke
 ```
 
-O teste abre o app em um perfil temporário e verifica:
+### 4. Aplicativo Android
 
-- carregamento da interface;
-- contexto seguro e Web Crypto;
-- `localStorage`;
-- cadastro local com PBKDF2;
-- sessão persistida;
-- dashboard após o cadastro;
-- execução real de `.bat` (inclusive com espaço no caminho);
-- recusa de extensão inválida e de automação sem permissão `execute`.
+```powershell
+npm run android:sync      # build do site + cópia para o projeto Android
+npm run android:debug     # APK de debug
+npm run android:release   # APK de release (usa a keystore configurada)
+```
 
-### Observações do app Windows
+Os arquivos gerados ficam em:
 
-- Os dados ficam em `%APPDATA%\TaskHub`.
-- O instalador **não é assinado** nesta fase; o Windows SmartScreen pode exibir um aviso. Assinatura de código fica para uma etapa futura.
-- A janela roda com `contextIsolation`, `sandbox` e sem acesso ao Node no renderer.
-- Links externos abrem no navegador padrão.
-- O app carrega o build do site via protocolo interno `taskhub://`.
-- O ícone e o nome do aplicativo são configurados em `windows/build` e `windows/package.json`.
+```text
+android\app\build\outputs\apk\debug\app-debug.apk
+android\app\build\outputs\apk\release\app-release.apk
+```
 
-### Automações no app Windows
+A cópia de distribuição é mantida em `android\release\TaskHub-Android-1.2.0.apk`.
+Para instalar no celular, ative "Instalar apps desconhecidos" ou use:
 
-- O próprio TaskHub executa os scripts `.bat`, `.cmd` e `.ps1` cadastrados.
-- **Não existe serviço/agente em segundo plano**: a execução só acontece enquanto o app estiver aberto.
-- Se o computador estiver desligado, suspenso ou o app fechado no horário agendado, a execução **não** é recuperada depois (sem catch-up).
-- A execução manual e a agendada usam o mesmo executor no processo principal do Electron, com timeout de 5 minutos.
-- Caminhos de rede, travessia de diretório, extensões não permitidas e automações sem a permissão `execute` são recusados.
-- Se a mesma conta estiver aberta em dois computadores, ambos podem executar o mesmo horário. Evite manter dois apps abertos com a mesma automação agendada.
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\release\TaskHub-Android-1.2.0.apk
+```
 
----
-
-## 🗄️ Supabase (contas e sincronização)
+### 5. Conectar ao Supabase (opcional)
 
 1. Crie um projeto em <https://supabase.com>.
-2. Abra **SQL Editor** e execute todo o `supabase/schema.sql`.
-3. Em **Project Settings → API**, copie:
-   - Project URL
-   - anon / publishable key
-4. Configure `site/.env`:
+2. No **SQL Editor**, execute todo o `supabase/schema.sql`.
+3. Aplique as migrações em `supabase/migrations/` em ordem:
+   - `20261214_realtime_account_sync.sql`
+   - `20261215_incremental_sync.sql`
+4. Crie `site/.env`:
 
 ```env
 VITE_SUPABASE_URL="https://SEU-PROJETO.supabase.co"
 VITE_SUPABASE_ANON_KEY="SUA_CHAVE_ANON_PUBLISHABLE"
 ```
 
-> As variáveis `VITE_*` são empacotadas nos aplicativos. Use somente a URL e a chave pública. Recompile os clientes depois de mudar o arquivo.
+5. Em **Authentication → URL Configuration**, configure as URLs do app.
+6. Recompile os clientes depois de alterar o `.env`:
 
-5. Em **Authentication → URL Configuration**, configure as URLs
+```powershell
+npm run build
+npm run windows:build
+npm run android:sync
+```
 
-6. Aplique [a migração incremental](supabase/migrations/20261215_incremental_sync.sql) pelo SQL Editor após o esquema inicial. Em bancos que já usam a versão 1.1, aplique somente essa migração. Ela mantém os dados existentes. Reinicie os clientes depois da aplicação.
+> Use somente a chave **anon/publishable**. Nunca coloque `service_role` no cliente.
 
-### Sincronização e armazenamento offline
+---
 
-- Confira **Configurações → Sincronização**. O modo incremental lê as alterações por conta e usa eventos do Realtime para iniciar a busca. Sem a migração, o modo compatível lê as coleções completas em páginas. Uma falha de permissão é exibida como erro de sincronização.
-- A primeira leitura busca as coleções em páginas de até 100 linhas, mantendo as tarefas disponíveis para pesquisa, agenda e lembretes. A lista exibe 30 tarefas por página. O histórico visível contém os 15 registros mais recentes.
-- Na nuvem, o IndexedDB guarda uma réplica e uma fila por usuário no aparelho. O app exige uma sessão válida. As ações na fila são enviadas na próxima conexão com o aplicativo aberto. Fechar o app interrompe as tentativas. Limpar o armazenamento ou desinstalar o app pode apagar alterações ainda pendentes.
-- A fila preserva a ordem local. Só os campos editados são enviados em uma atualização. No mesmo campo vale a última gravação recebida pelo banco. Uma edição comum não restaura um registro excluído. Uma falha mantém o lote pendente para reenvio.
-- A tabela `taskhub_changes` mantém entre 256 e 319 marcações nas contas com histórico longo. Uma lacuna leva a nova leitura paginada. O cliente verifica o histórico ao reconectar e quando volta ao primeiro plano após 30 segundos. Com o app visível, há uma conferência a cada 15 minutos no modo incremental ou a cada dois minutos sem Realtime.
-- O modo sem Supabase continua usando o armazenamento local do navegador. Ele não envia cadastros locais para a nuvem.
+## 🔄 Sincronização e modo offline
 
-### Diagnóstico
+- **Modo local:** sem Supabase, os dados ficam no armazenamento do navegador/WebView.
+  Cadastros locais não são enviados para a nuvem.
+- **Modo Supabase:** contas e dados são sincronizados entre dispositivos. O modo
+  incremental lê apenas as alterações por conta e usa o Realtime para iniciar a busca.
+- **Fila offline:** no IndexedDB, cada usuário tem uma réplica e uma fila. Só os campos
+  editados são enviados; uma falha mantém o lote pendente para reenvio.
+- A primeira leitura busca as coleções em páginas de até 100 linhas (30 tarefas por
+  página na interface).
+- O modo sem Realtime faz uma conferência a cada 2 minutos; com Realtime, a cada 15
+  minutos, além de reconectar e voltar ao primeiro plano.
 
-Execute [usage.sql](supabase/usage.sql) no SQL Editor para medir espaço e revisar políticas e publicação. O contador do aplicativo mede bytes do JSON recebido nas consultas de dados da sessão. Para cotas e tráfego real use o painel de uso da organização no Supabase.
-
-Rode `npm --prefix site test` para testar o PostgreSQL local, o cache, a fila e as respostas simuladas da API. A suíte não usa credenciais reais. Depois de migrar, confira a sincronização de uma tarefa de teste em dois aparelhos da mesma conta e confira que outra conta não a recebe.
-
+Referência técnica completa em [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ---
 
 ## 🔐 Segurança
 
 - RLS em todas as tabelas do Supabase.
-- Senhas locais com PBKDF2-HMAC-SHA256 (600 mil iterações).
-- Bloqueio temporário após 5 tentativas de login.
-- CSP restritiva no site (Vercel) e no app Windows.
-- `contextIsolation` + `sandbox` no Electron; sem `nodeIntegration`.
-- Execução de scripts restrita a `.bat`, `.cmd` e `.ps1`, com caminho absoluto validado, permissão `execute`, saída limitada e timeout de 5 minutos.
-- Nunca versionize `windows/.env` nem use `service_role` no cliente.
-- A chave `anon` é pública por design; a proteção real é o RLS.
-
----
-
-## 🌐 Sobre o site web
-
-O diretório `site/` contém apenas o código fonte da interface. Não será mais feito deploy na Vercel - ele serve exclusivamente como fonte para o build do aplicativo Windows via Electron.
-
-Para desenvolvimento:
-```bash
-npm run windows:dev    # Inicia o site em http://127.0.0.1:3000 com Electron
-```
+- PBKDF2-HMAC-SHA256 (600 mil iterações) no modo local.
+- Bloqueio após 5 tentativas de login.
+- CSP restritiva no site e no app Windows.
+- Electron com `contextIsolation` + `sandbox` (sem Node no renderer).
+- Execução de scripts restrita a `.bat`, `.cmd` e `.ps1`, com caminho absoluto validado,
+  permissão `execute`, saída limitada e timeout de 5 minutos.
+- Nunca versione `site/.env`, `android/keystore.properties` ou arquivos `*.jks`/`*.keystore`.
 
 ---
 
@@ -173,8 +248,48 @@ npm run windows:dev    # Inicia o site em http://127.0.0.1:3000 com Electron
 
 | Script | Descrição |
 |--------|-----------|
-| `npm run windows:install` | Instala dependências do app Windows |
-| `npm run windows:dev` | Inicia o site + janela Electron |
+| `npm run dev` | Inicia o site em modo desenvolvimento |
+| `npm run build` | Gera o build de produção do site (`site/dist`) |
+| `npm run preview` | Pré-visualiza o build do site |
+| `npm run lint` | Executa o ESLint no site |
+| `npm run format` | Formata o código do site com Prettier |
+| `npm run windows:install` | Instala as dependências do app Windows |
+| `npm run windows:dev` | Sobe o site + janela Electron |
 | `npm run windows:start` | Abre o app com o build atual |
 | `npm run windows:build` | Gera o instalador NSIS |
-| `npm run windows:smoke` | Teste automatizado |
+| `npm run windows:smoke` | Executa o teste automatizado do Electron |
+| `npm run android:sync` | Builda o site e sincroniza com o projeto Android |
+| `npm run android:debug` | Gera o APK de debug |
+| `npm run android:release` | Gera o APK de release assinado |
+| `npm run android:open` | Sincroniza e abre no Android Studio |
+| `npm run android:assets` | Regenera ícones e splash do Android |
+| `npm run brand:assets` | Regenera os assets de marca do site |
+
+---
+
+## 🐛 Limitações conhecidas
+
+1. **Automações no Windows** só rodam com o app aberto e o computador ligado; horários
+   perdidos não são recuperados (sem catch-up e sem serviço em segundo plano).
+2. Dois PCs com a mesma conta podem executar a mesma automação no mesmo horário
+   (não há coordenação entre dispositivos).
+3. O instalador Windows **não é assinado**; o SmartScreen pode exibir um aviso.
+4. No **Android**, automações `.bat`/`.cmd`/`.ps1` não são executadas — são apenas
+   gerenciadas.
+5. O APK Android é release assinado com a keystore do projeto; publicar na Play Store
+   ainda exige um AAB e uma conta de desenvolvedor.
+6. O fluxo completo do Supabase precisa ser validado com um projeto real.
+
+---
+
+## 📄 Documentos relacionados
+
+- [`LEIA-ME.txt`](LEIA-ME.txt) — guia rápido de comandos.
+- [`PROJECT_STATUS.md`](PROJECT_STATUS.md) — status detalhado, arquitetura de sync e testes.
+- [`AUDIT_REPORT.md`](AUDIT_REPORT.md) — auditoria técnica e correções aplicadas.
+- [`windows/README.md`](windows/README.md) — detalhes do app Windows.
+- [`android/README.md`](android/README.md) — detalhes do app Android e build do SDK.
+
+---
+
+**TaskHub** — Gerenciador Inteligente de Tarefas, Automações e Controle Remoto.
