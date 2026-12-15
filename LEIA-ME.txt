@@ -80,27 +80,14 @@ VITE_SUPABASE_ANON_KEY="SUA_CHAVE_ANON_PUBLISHABLE"
 
 Sem essas variáveis, o site e o app Windows funcionam em modo local.
 
-## 5. Publicar o site na Vercel
-
-1. Envie o projeto para o GitHub.
-2. Importe o repositório em https://vercel.com/new.
-3. Mantenha a Root Directory vazia (raiz do repositório).
-   O `vercel.json` já usa:
-   - instalação: npm --prefix site ci
-   - build: npm --prefix site run build
-   - saída: site/dist
-4. Cadastre VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY.
-5. Faça o deploy e atualize as URLs no Supabase.
-
-## 6. Estrutura
+## 5. Estrutura
 
 - site/      -> interface React/Vite compartilhada
 - windows/   -> Electron, instalador NSIS e testes
 - android/   -> aplicativo Android (APK)
 - supabase/  -> schema.sql com tabelas, RLS e RPC
-- vercel.json -> deploy do site
 
-## 7. Segurança
+## 6. Segurança
 
 - Row Level Security em todas as tabelas do Supabase.
 - Senhas locais com PBKDF2-HMAC-SHA256 (600 mil iterações).

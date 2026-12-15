@@ -46,9 +46,6 @@ supabase/.cache/
 taskhub-backup-*.json
 taskhub-export-*.json
 
-# Vercel
-.vercel
-
 # Sistema / editores
 .DS_Store
 Thumbs.db

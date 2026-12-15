@@ -50,7 +50,7 @@
 - React Router 7, Bootstrap 5, PWA manifest.
 - Modo local (offline) e modo Supabase.
 - RLS, PBKDF2 e bloqueio de tentativas.
-- Deploy configurado via `vercel.json` na raiz (`site/dist`).
+- Build do site em `site/dist`, reutilizado pelo Windows e Android.
 
 ---
 
@@ -101,7 +101,6 @@ TaskHub/
 ├── android/       # Capacitor 9 + projeto Android + APK debug
 ├── supabase/      # schema.sql (tabelas, RLS, trigger, RPC)
 ├── capacitor.config.ts  # config Capacitor (webDir: site/dist)
-├── vercel.json    # deploy do site
 └── package.json   # atalhos (site, windows e android)
 ```
 
