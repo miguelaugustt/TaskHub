@@ -10,8 +10,10 @@ três alvos, com manifest PWA no site:
 - **Windows** — app desktop em Electron, com instalador NSIS e execução real de scripts.
 - **Android** — app nativo em Capacitor (WebView), com notificações locais.
 
-O app funciona **100% offline no modo local** (sem servidor) e, opcionalmente, usa o
-**Supabase** para contas e sincronização entre dispositivos.
+Todos os usuários compartilham **um único banco de dados Supabase** (PostgreSQL na
+nuvem). O isolamento é feito por **Row Level Security (RLS)**: cada conta enxerga e
+altera apenas os próprios dados. O modo local existe apenas como fallback de
+desenvolvimento/offline quando o banco não está configurado.
 
 **Versão atual:** `1.2.0`
 
@@ -36,7 +38,7 @@ O app funciona **100% offline no modo local** (sem servidor) e, opcionalmente, u
 - No **site/Android**, as automações são gerenciadas, mas scripts locais não são executados.
 
 ### Sincronização e dispositivos
-- Conta **local** (offline) ou conta **Supabase**.
+- **Um banco Supabase compartilhado por todos os usuários**, com RLS isolando cada conta.
 - Sincronização incremental entre aparelhos, com eventos de Realtime.
 - **Fila offline** por usuário (IndexedDB): as alterações pendentes são reenviadas quando
   a conexão volta e o app está aberto.
@@ -46,14 +48,6 @@ O app funciona **100% offline no modo local** (sem servidor) e, opcionalmente, u
 - **Windows:** notificações nativas do Electron.
 - **Android:** lembretes locais (vencimento, atraso e alarme de 5 minutos antes).
 - **Web:** recursos de notificação do navegador.
-
-### Segurança
-- Senhas locais com **PBKDF2-HMAC-SHA256** (600 mil iterações).
-- Bloqueio temporário após 5 tentativas de login.
-- **RLS** (Row Level Security) em todas as tabelas do Supabase.
-- Electron com `contextIsolation`, `sandbox` e sem Node.js no renderer.
-- CSP restritiva no site e no app Windows.
-- Credenciais e keystores ficam fora do Git (`.env`, `keystore.properties`, `*.jks`).
 
 ---
 
@@ -65,7 +59,7 @@ O app funciona **100% offline no modo local** (sem servidor) e, opcionalmente, u
 | Estado e dados | Context API, IndexedDB (`idb`), Supabase JS |
 | Desktop | Electron 45, electron-builder (NSIS), electron-updater |
 | Android | Capacitor 9, `@capacitor/local-notifications`, `@capacitor/preferences` |
-| Backend (opcional) | Supabase (PostgreSQL, RLS, Realtime, Auth) |
+| Backend | Supabase compartilhado (PostgreSQL, RLS, Realtime, Auth) |
 | Testes e qualidade | ESLint, TypeScript, testes com `tsx`/PGlite |
 
 ---
@@ -124,7 +118,8 @@ npm run dev
 ```
 
 Acesse <http://127.0.0.1:3000>. O app inicia vazio — clique em **Criar conta** para
-registrar seu usuário. Sem as variáveis do Supabase, tudo funciona no modo local.
+registrar seu usuário. Com o `site/.env` configurado, a conta usa o banco compartilhado;
+sem ele, o app cai no modo local (apenas para desenvolvimento/offline).
 
 Para gerar o build de produção do site:
 
@@ -134,7 +129,7 @@ npm run build      # saída em site/dist
 
 ### 2. Usar o aplicativo (primeiros passos)
 
-1. **Crie uma conta** na tela de registro (local ou Supabase, conforme a configuração).
+1. **Crie uma conta** na tela de registro. Ela acessa o banco compartilhado e só vê os próprios dados.
 2. No **Dashboard**, acompanhe o resumo, as tarefas atrasadas e as próximas.
 3. Em **Tarefas**, crie/edite tarefas com prioridade, categoria, status e vencimento.
 4. Em **Calendário**, veja a distribuição das tarefas por dia.
@@ -187,22 +182,29 @@ Para instalar no celular, ative "Instalar apps desconhecidos" ou use:
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\release\TaskHub-Android-1.2.0.apk
 ```
 
-### 5. Conectar ao Supabase (opcional)
+### 5. Administração do banco (Supabase)
 
-1. Crie um projeto em <https://supabase.com>.
-2. No **SQL Editor**, execute todo o `supabase/schema.sql`.
-3. Aplique as migrações em `supabase/migrations/` em ordem:
+> Esta seção é para quem **administra o deploy**, não para o usuário final. O app já
+> aponta para um único projeto Supabase compartilhado por todos; o usuário apenas cria a conta.
+
+O banco é **um projeto Supabase único** para todos os usuários. Cada conta é isolada
+pelas políticas de RLS — todos usam o mesmo banco, mas ninguém vê os dados de outra conta.
+
+Configuração inicial (uma vez, no projeto compartilhado):
+
+1. No **SQL Editor**, execute todo o `supabase/schema.sql`.
+2. Aplique as migrações em `supabase/migrations/` em ordem:
    - `20261214_realtime_account_sync.sql`
    - `20261215_incremental_sync.sql`
-4. Crie `site/.env`:
+3. Configure `site/.env` com a URL e a chave **anon/publishable** do projeto:
 
 ```env
 VITE_SUPABASE_URL="https://SEU-PROJETO.supabase.co"
 VITE_SUPABASE_ANON_KEY="SUA_CHAVE_ANON_PUBLISHABLE"
 ```
 
-5. Em **Authentication → URL Configuration**, configure as URLs do app.
-6. Recompile os clientes depois de alterar o `.env`:
+4. Em **Authentication → URL Configuration**, configure as URLs do app.
+5. Recompile os clientes depois de alterar o `.env`:
 
 ```powershell
 npm run build
@@ -210,16 +212,19 @@ npm run windows:build
 npm run android:sync
 ```
 
-> Use somente a chave **anon/publishable**. Nunca coloque `service_role` no cliente.
+> A chave **anon/publishable** é pública por design. Nunca coloque `service_role` no
+> cliente: a separação entre contas depende exclusivamente do RLS.
 
 ---
 
 ## 🔄 Sincronização e modo offline
 
-- **Modo local:** sem Supabase, os dados ficam no armazenamento do navegador/WebView.
-  Cadastros locais não são enviados para a nuvem.
-- **Modo Supabase:** contas e dados são sincronizados entre dispositivos. O modo
+- **Banco único:** todas as contas usam o mesmo projeto Supabase. O RLS garante que cada
+  usuário só leia/escreva os próprios registros.
+- **Sincronização:** contas e dados são sincronizados entre dispositivos. O modo
   incremental lê apenas as alterações por conta e usa o Realtime para iniciar a busca.
+- **Modo local (fallback):** usado apenas quando o `site/.env` não está configurado
+  (desenvolvimento/offline); os dados ficam no navegador/WebView e não vão para a nuvem.
 - **Fila offline:** no IndexedDB, cada usuário tem uma réplica e uma fila. Só os campos
   editados são enviados; uma falha mantém o lote pendente para reenvio.
 - A primeira leitura busca as coleções em páginas de até 100 linhas (30 tarefas por
@@ -233,7 +238,7 @@ Referência técnica completa em [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ## 🔐 Segurança
 
-- RLS em todas as tabelas do Supabase.
+- RLS em todas as tabelas: no banco único compartilhado, cada conta só acessa os próprios dados.
 - PBKDF2-HMAC-SHA256 (600 mil iterações) no modo local.
 - Bloqueio após 5 tentativas de login.
 - CSP restritiva no site e no app Windows.
@@ -278,7 +283,8 @@ Referência técnica completa em [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
    gerenciadas.
 5. O APK Android é release assinado com a keystore do projeto; publicar na Play Store
    ainda exige um AAB e uma conta de desenvolvedor.
-6. O fluxo completo do Supabase precisa ser validado com um projeto real.
+6. O banco é único e compartilhado: qualquer falha nas políticas de RLS pode afetar o
+   isolamento entre contas, então mudanças de schema devem ser testadas antes.
 
 ---
 
