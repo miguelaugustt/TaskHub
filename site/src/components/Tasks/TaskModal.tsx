@@ -104,9 +104,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   return (
     <Modal show={show} onHide={onHide} centered size="lg">
       <Form onSubmit={handleSubmit}>
-        <Modal.Header closeButton>
+        <Modal.Header closeButton closeLabel="Fechar">
           <Modal.Title>
-            {editingTask ? "Editar Tarefa" : "Nova Tarefa"}
+            {editingTask ? "Editar tarefa" : "Nova tarefa"}
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
@@ -130,7 +130,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             <Form.Control
               as="textarea"
               rows={2}
-              placeholder="Detalhes opcionais sobre a tarefa..."
+              placeholder="Detalhes da tarefa…"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={600}
@@ -242,7 +242,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             <Form.Control
               as="textarea"
               rows={2}
-              placeholder="Anotações internas..."
+              placeholder="Anotações internas…"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               maxLength={1000}

@@ -269,7 +269,7 @@ function initialWindowOptions() {
     minWidth: 900,
     minHeight: 620,
     show: false,
-    backgroundColor: "#f6f5ef",
+    backgroundColor: "#f7f8fc",
     title: "TaskHub",
     autoHideMenuBar: true,
     paintWhenInitiallyHidden: true,

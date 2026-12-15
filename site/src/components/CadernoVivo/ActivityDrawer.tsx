@@ -1,3 +1,4 @@
+import { useDialog } from "../Native/useDialog";
 import React from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
@@ -25,14 +26,7 @@ export const ActivityDrawer: React.FC<ActivityDrawerProps> = ({
     setTab(initialTab);
   }, [initialTab, isOpen]);
 
-  React.useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [isOpen, onClose]);
+  const dialogRef = useDialog(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -85,6 +79,7 @@ export const ActivityDrawer: React.FC<ActivityDrawerProps> = ({
     <div
       className="cv-drawer-backdrop"
       onClick={onClose}
+      ref={dialogRef} tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="Notificações e histórico"
@@ -113,7 +108,7 @@ export const ActivityDrawer: React.FC<ActivityDrawerProps> = ({
         </div>
 
         <div
-          role="tablist"
+          role="group"
           aria-label="Alternar entre notificações e histórico"
           style={{
             display: "grid",
@@ -128,8 +123,7 @@ export const ActivityDrawer: React.FC<ActivityDrawerProps> = ({
         >
           <button
             type="button"
-            role="tab"
-            aria-selected={tab === "notifications"}
+            aria-pressed={tab === "notifications"}
             onClick={() => setTab("notifications")}
             className="th-btn"
             style={{
@@ -144,8 +138,7 @@ export const ActivityDrawer: React.FC<ActivityDrawerProps> = ({
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={tab === "history"}
+            aria-pressed={tab === "history"}
             onClick={() => setTab("history")}
             className="th-btn"
             style={{
@@ -164,7 +157,7 @@ export const ActivityDrawer: React.FC<ActivityDrawerProps> = ({
           notifications.length === 0 ? (
             <div className="th-card p-4 text-center">
               <p className="cv-display mb-1" style={{ fontSize: "1.1rem" }}>
-                Silêncio bom por aqui
+                Tudo em dia
               </p>
               <p className="text-muted small mb-0">
                 Nenhum aviso pendente no momento.

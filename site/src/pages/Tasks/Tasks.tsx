@@ -1,3 +1,5 @@
+import {FiColumns,FiList,FiPlus,FiTag,FiSearch,FiSliders,FiEdit2,FiTrash2,FiCalendar} from "react-icons/fi";
+import EmptyArt from "../../components/Brand/EmptyArt";
 import React from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Task, TaskPriority, TaskStatus } from "../../types";
@@ -21,7 +23,7 @@ const PRIORITY_WEIGHT: Record<TaskPriority, number> = {
 const KANBAN_COLUMNS: { status: TaskStatus; title: string; emptyHint: string }[] = [
   { status: "pendente", title: "Pendentes", emptyHint: "Nada na fila por enquanto." },
   { status: "em_andamento", title: "Em andamento", emptyHint: "Puxe uma tarefa para começar." },
-  { status: "atrasada", title: "Atenção", emptyHint: "Nenhuma pendência atrasada." },
+  { status: "atrasada", title: "Atrasadas", emptyHint: "Nenhuma pendência atrasada." },
   { status: "concluida", title: "Concluídas", emptyHint: "Suas conquistas aparecem aqui." },
 ];
 
@@ -136,7 +138,7 @@ const TasksPage: React.FC = () => {
       showToast("Alterações salvas.", "success");
     } else {
       addTask(taskData);
-      showToast("Nova tarefa adicionada ao caderno.", "success");
+      showToast("Tarefa criada.", "success");
     }
   };
 
@@ -155,6 +157,8 @@ const TasksPage: React.FC = () => {
     setTaskToDelete(null);
   };
 
+  const [filtersOpen,setFiltersOpen]=React.useState(initialStatus!=="todos");
+  const activeFilters = [filterStatus !== "todos",filterPriority !== "todas",filterCategory !== "todas"].filter(Boolean).length;
   const hasFilters =
     Boolean(searchTerm) ||
     filterStatus !== "todos" ||
@@ -175,11 +179,10 @@ const TasksPage: React.FC = () => {
       >
         <div>
           <h1 id="tasks-title" className="page-title">
-            Minhas Tarefas
+            Minhas tarefas
           </h1>
           <p className="page-subtitle mt-1">
-            <span className="cv-tabular">{filteredTasks.length}</span> tarefa(s) à vista ·
-            organize em lista ou no quadro Kanban
+            {filteredTasks.length} {filteredTasks.length === 1 ? "tarefa" : "tarefas"}{hasFilters ? " com os filtros atuais" : " no total"}
           </p>
         </div>
 
@@ -211,7 +214,7 @@ const TasksPage: React.FC = () => {
                   boxShadow: viewMode === mode ? "var(--sh-sm)" : "none",
                 }}
               >
-                {mode === "list" ? "Lista" : "Kanban"}
+                {mode === "list" ? <><FiList/> Lista</> : <><FiColumns/> Kanban</>}
               </button>
             ))}
           </div>
@@ -222,7 +225,7 @@ const TasksPage: React.FC = () => {
             style={{ padding: "0 14px" }}
             onClick={() => setCategoriesModalOpen(true)}
           >
-            Categorias
+            <FiTag/> Categorias
           </button>
 
           <button
@@ -234,37 +237,36 @@ const TasksPage: React.FC = () => {
               setModalOpen(true);
             }}
           >
-            <span aria-hidden="true">+</span> Nova tarefa
+            <FiPlus size={18}/> Nova tarefa
           </button>
         </div>
       </header>
 
       {/* Busca e filtros */}
-      <div
-        className="th-card p-3 mb-4"
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "10px",
-          alignItems: "center",
-        }}
-      >
+      <div className="task-tools">
+        <div className="search-box">
+          <FiSearch aria-hidden="true"/>
         <input
           type="search"
           aria-label="Buscar tarefas"
-          placeholder="Buscar por título, nota ou categoria..."
+          placeholder="Buscar tarefas…"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="th-input"
-          style={{ flex: "1 1 230px", padding: "0 14px" }}
+
         />
 
+        </div>
+        <button className="th-btn th-btn-outline" type="button" aria-expanded={filtersOpen} aria-controls="task-filters" onClick={()=>setFiltersOpen(!filtersOpen)}>
+          <FiSliders/> Filtros {activeFilters>0 && <span className="cv-chip cv-chip-primary">{activeFilters}</span>}
+        </button>
+        <div id="task-filters" hidden={!filtersOpen}>
         <select
           aria-label="Filtrar por status"
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value as TaskStatus | "todos")}
           className="th-select"
-          style={{ width: "auto", minWidth: "150px", padding: "0 12px" }}
+
         >
           <option value="todos">Todos os status</option>
           <option value="pendente">Pendentes</option>
@@ -279,9 +281,9 @@ const TasksPage: React.FC = () => {
           value={filterPriority}
           onChange={(e) => setFilterPriority(e.target.value as TaskPriority | "todas")}
           className="th-select"
-          style={{ width: "auto", minWidth: "150px", padding: "0 12px" }}
+
         >
-          <option value="todas">Todas prioridades</option>
+          <option value="todas">Todas as prioridades</option>
           <option value="urgente">Urgente</option>
           <option value="alta">Alta</option>
           <option value="media">Média</option>
@@ -293,9 +295,9 @@ const TasksPage: React.FC = () => {
           value={filterCategory}
           onChange={(e) => setFilterCategory(e.target.value)}
           className="th-select"
-          style={{ width: "auto", minWidth: "150px", padding: "0 12px" }}
+
         >
-          <option value="todas">Todas categorias</option>
+          <option value="todas">Todas as categorias</option>
           {categories.map((cat) => (
             <option key={cat} value={cat}>
               {cat}
@@ -308,13 +310,14 @@ const TasksPage: React.FC = () => {
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as "dueDate" | "priority" | "title")}
           className="th-select"
-          style={{ width: "auto", minWidth: "150px", padding: "0 12px" }}
+
         >
           <option value="dueDate">Ordenar: Prazo</option>
           <option value="priority">Ordenar: Prioridade</option>
           <option value="title">Ordenar: Título</option>
         </select>
 
+        </div>
         {hasFilters && (
           <button
             type="button"
@@ -330,15 +333,16 @@ const TasksPage: React.FC = () => {
       {/* Lista ou Kanban */}
       {viewMode === "list" ? (
         filteredTasks.length === 0 ? (
-          <div className="th-card p-5 text-center">
+          <div className="th-card studio-empty">
+            <EmptyArt kind={tasks.length ? "search" : "tasks"}/>
             <h2 className="cv-display" style={{ margin: "0 0 8px", fontSize: "1.35rem" }}>
               {tasks.length === 0
-                ? "Nenhuma tarefa por aqui ainda"
-                : "Nada combinou com esses filtros"}
+                ? "Sua lista está vazia"
+                : "Nenhuma tarefa encontrada"}
             </h2>
             <p className="text-muted mb-3">
               {tasks.length === 0
-                ? "Anote o primeiro passo do seu dia sem pressa."
+                ? "Crie uma tarefa para começar a organizar seu dia."
                 : "Limpe os filtros ou ajuste a busca para ver suas outras tarefas."}
             </p>
             {tasks.length === 0 ? (
@@ -362,14 +366,14 @@ const TasksPage: React.FC = () => {
             )}
           </div>
         ) : (
-          <ul
+          <ul className="task-list th-card"
             style={{
               listStyle: "none",
               padding: 0,
               margin: 0,
               display: "flex",
               flexDirection: "column",
-              gap: "10px",
+              gap: 0,
             }}
           >
             {filteredTasks.map((task) => {
@@ -384,7 +388,6 @@ const TasksPage: React.FC = () => {
                     alignItems: "center",
                     justifyContent: "space-between",
                     gap: "12px",
-                    opacity: done ? 0.72 : 1,
                   }}
                 >
                   <div
@@ -425,8 +428,7 @@ const TasksPage: React.FC = () => {
                         }}
                       >
                         <span>{task.category || "Geral"}</span>
-                        <span className="cv-tabular">
-                          {task.dueDate
+                        <span className="cv-tabular"><FiCalendar aria-hidden="true"/> {task.dueDate
                             ? formatLocalDate(task.dueDate, preferences.dateFormat)
                             : "Sem prazo"}
                           {task.dueTime ? ` às ${task.dueTime}` : ""}
@@ -451,7 +453,7 @@ const TasksPage: React.FC = () => {
                         setModalOpen(true);
                       }}
                     >
-                      Editar
+                      <FiEdit2/> Editar
                     </button>
                     <button
                       type="button"
@@ -463,7 +465,7 @@ const TasksPage: React.FC = () => {
                       }}
                       onClick={() => setTaskToDelete(task)}
                     >
-                      Excluir
+                      <FiTrash2/> Excluir
                     </button>
                   </div>
                 </li>
@@ -477,7 +479,7 @@ const TasksPage: React.FC = () => {
             const colTasks = filteredTasks.filter((t) => t.status === col.status);
             return (
               <div
-                key={col.status}
+                key={col.status} data-status={col.status}
                 className={`cv-kanban-col ${dropColumn === col.status ? "is-drop-target" : ""}`}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -576,7 +578,7 @@ const TasksPage: React.FC = () => {
                           >
                             <option value="pendente">Pendente</option>
                             <option value="em_andamento">Em andamento</option>
-                            <option value="atrasada">Atenção</option>
+                            <option value="atrasada">Atrasada</option>
                             <option value="concluida">Concluída</option>
                           </select>
                         </div>
@@ -594,7 +596,7 @@ const TasksPage: React.FC = () => {
       <Modal
         isOpen={categoriesModalOpen}
         onClose={() => setCategoriesModalOpen(false)}
-        title="Categorias do caderno"
+        title="Categorias"
         size="md"
       >
         <p className="text-muted small mb-3">
@@ -655,7 +657,7 @@ const TasksPage: React.FC = () => {
         size="sm"
       >
         <p className="mb-4">
-          Deseja remover <strong>"{taskToDelete?.title}"</strong> do seu caderno? Essa ação não pode ser desfeita.
+          Deseja remover <strong>"{taskToDelete?.title}"</strong>? Essa ação não pode ser desfeita.
         </p>
         <div className="d-flex justify-content-end gap-2">
           <Button variant="ghost" size="md" onClick={() => setTaskToDelete(null)}>

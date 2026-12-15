@@ -1,3 +1,4 @@
+import { useDialog } from "./useDialog";
 import React from "react";
 import { createPortal } from "react-dom";
 import { FaTimes } from "react-icons/fa";
@@ -23,20 +24,7 @@ export const Modal: React.FC<ModalProps> = ({
   closeOnOverlayClick = true,
   closeOnEscape = true,
 }) => {
-  React.useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && closeOnEscape) {
-        onClose();
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
-    };
-  }, [isOpen, closeOnEscape, onClose]);
+  const dialogRef = useDialog(isOpen, onClose,closeOnEscape);
 
   if (!isOpen) return null;
 
@@ -52,6 +40,7 @@ export const Modal: React.FC<ModalProps> = ({
     <div
       className="th-modal-overlay"
       onClick={closeOnOverlayClick ? onClose : undefined}
+      ref={dialogRef} tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? "modal-title" : undefined}

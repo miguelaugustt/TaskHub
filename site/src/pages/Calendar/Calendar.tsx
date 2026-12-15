@@ -1,3 +1,5 @@
+import EmptyArt from "../../components/Brand/EmptyArt";
+import {FiChevronLeft,FiChevronRight,FiPlus} from "react-icons/fi";
 import React from "react";
 import {
   addDays,
@@ -101,7 +103,7 @@ const CalendarPage: React.FC = () => {
             Calendário
           </h1>
           <p className="page-subtitle mt-1">
-            Veja seus prazos por mês, semana ou na linha do tempo do dia
+            Planeje suas tarefas por mês, semana ou dia.
           </p>
         </div>
 
@@ -161,7 +163,7 @@ const CalendarPage: React.FC = () => {
             style={{ padding: "0 16px" }}
             onClick={() => setShowNewModal(true)}
           >
-            + Agendar
+            <FiPlus/> Agendar
           </button>
         </div>
       </header>
@@ -178,7 +180,7 @@ const CalendarPage: React.FC = () => {
                 marginBottom: "14px",
               }}
             >
-              <h2 className="cv-display text-capitalize" style={{ margin: 0, fontSize: "1.25rem" }}>
+              <h2 className="cv-display sentence-case" style={{ margin: 0, fontSize: "1.25rem" }}>
                 {format(currentDate, "MMMM 'de' yyyy", { locale: ptBR })}
               </h2>
               <div style={{ display: "flex", gap: "6px" }}>
@@ -189,7 +191,7 @@ const CalendarPage: React.FC = () => {
                   onClick={handlePrev}
                   aria-label="Período anterior"
                 >
-                  ←
+                  <FiChevronLeft size={19}/>
                 </button>
                 <button
                   type="button"
@@ -198,7 +200,7 @@ const CalendarPage: React.FC = () => {
                   onClick={handleNext}
                   aria-label="Próximo período"
                 >
-                  →
+                  <FiChevronRight size={19}/>
                 </button>
               </div>
             </div>
@@ -223,6 +225,9 @@ const CalendarPage: React.FC = () => {
                       <button
                         type="button"
                         key={date.toISOString()}
+                        aria-label={format(date,"EEEE, d 'de' MMMM",{locale:ptBR}) + ", " + dayTasks.length + (dayTasks.length === 1 ? " tarefa" : " tarefas")}
+                        aria-pressed={isSelected}
+                        aria-current={isToday?"date":undefined}
                         onClick={() => setSelectedDate(date)}
                         className={[
                           "th-calendar-cell",
@@ -274,7 +279,10 @@ const CalendarPage: React.FC = () => {
                     <button
                       type="button"
                       key={date.toISOString()}
-                      onClick={() => setSelectedDate(date)}
+                      aria-label={format(date,"EEEE, d 'de' MMMM",{locale:ptBR}) + ", " + dayTasks.length + (dayTasks.length === 1 ? " tarefa" : " tarefas")}
+                        aria-pressed={isSelected}
+                        aria-current={isToday?"date":undefined}
+                        onClick={() => setSelectedDate(date)}
                       className="th-card p-3"
                       style={{
                         textAlign: "left",
@@ -290,7 +298,7 @@ const CalendarPage: React.FC = () => {
                         {date.getDate()}
                       </div>
                       <span className="small text-muted cv-tabular">
-                        {dayTasks.length} tarefa(s)
+                        {dayTasks.length} {dayTasks.length===1?"tarefa":"tarefas"}
                       </span>
                     </button>
                   );
@@ -319,17 +327,17 @@ const CalendarPage: React.FC = () => {
               <h2 id="agenda-heading" className="cv-display" style={{ margin: 0, fontSize: "1.25rem" }}>
                 {format(selectedDate, "dd 'de' MMMM", { locale: ptBR })}
               </h2>
-              <p className="text-muted small mb-0 text-capitalize">
+              <p className="text-muted small mb-0 sentence-case">
                 {format(selectedDate, "EEEE", { locale: ptBR })} · Agenda do dia
               </p>
             </div>
             {view === "day" && (
               <div style={{ display: "flex", gap: "6px" }}>
-                <button type="button" className="th-btn th-btn-ghost" style={{ minHeight: "36px", padding: "0 10px" }} onClick={handlePrev}>
-                  ←
+                <button type="button" className="th-btn th-btn-ghost" style={{ minHeight: "36px", padding: "0 10px" }} onClick={handlePrev} aria-label="Dia anterior">
+                  <FiChevronLeft size={19}/>
                 </button>
-                <button type="button" className="th-btn th-btn-ghost" style={{ minHeight: "36px", padding: "0 10px" }} onClick={handleNext}>
-                  →
+                <button type="button" className="th-btn th-btn-ghost" style={{ minHeight: "36px", padding: "0 10px" }} onClick={handleNext} aria-label="Próximo dia">
+                  <FiChevronRight size={19}/>
                 </button>
               </div>
             )}
@@ -337,11 +345,12 @@ const CalendarPage: React.FC = () => {
 
           {selectedDayTasks.length === 0 ? (
             <div className="text-center py-4">
+              <EmptyArt kind="calendar"/>
               <p className="cv-display mb-1" style={{ fontSize: "1.1rem" }}>
                 Dia livre de prazos
               </p>
               <p className="text-muted small mb-3">
-                Nenhuma tarefa agendada para esta data. Que tal planejar algo leve?
+                Nenhuma tarefa agendada para esta data.
               </p>
               <button
                 type="button"
@@ -349,7 +358,7 @@ const CalendarPage: React.FC = () => {
                 style={{ padding: "0 16px" }}
                 onClick={() => setShowNewModal(true)}
               >
-                Agendar tarefa neste dia
+                Agendar tarefa
               </button>
             </div>
           ) : (
@@ -359,7 +368,7 @@ const CalendarPage: React.FC = () => {
                 return (
                   <div key={task.id} className="cv-timeline-item">
                     <span className="cv-timeline-dot" aria-hidden="true" />
-                    <div className="cv-task-row" style={{ opacity: done ? 0.68 : 1 }}>
+                    <div className="cv-task-row">
                       <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
                         <button
                           type="button"

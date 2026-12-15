@@ -1,0 +1,401 @@
+.overview {
+  --gap: 22px;
+  --pad: clamp(18px, 2vw, 28px);
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+.overview header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.overview .page-subtitle::first-letter {
+  text-transform: uppercase;
+}
+.overview header button {
+  padding: 0 17px;
+}
+.overview a {
+  text-decoration: none;
+}
+.overview h2 {
+  font-size: 1.12rem;
+  margin: 0;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+}
+.summary-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 8px;
+}
+.summary-strip a {
+  padding: 15px clamp(10px, 1.6vw, 26px);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 14px;
+  color: var(--cv-ink);
+  position: relative;
+  border-radius: 11px;
+}
+.summary-strip a:hover,
+.shortcuts a:hover {
+  background: var(--cv-surface-soft);
+}
+.summary-strip a + a::before {
+  content: "";
+  position: absolute;
+  top: 19%;
+  bottom: 19%;
+  width: 1px;
+  background: var(--cv-border);
+}
+.summary-strip svg,
+.shortcuts a > svg:first-child {
+  grid-row: span 2;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border-radius: 13px;
+  color: var(--cv-primary);
+  background: var(--cv-primary-soft);
+}
+.summary-strip a:nth-child(2) svg {
+  color: var(--cv-info-ink);
+  background: var(--cv-info-soft);
+}
+.summary-strip a:nth-child(3) svg {
+  color: var(--cv-success-ink);
+  background: var(--cv-success-soft);
+}
+.summary-strip a:last-child svg {
+  color: var(--cv-danger-ink);
+  background: var(--cv-danger-soft);
+}
+.summary-strip span,
+.overview small {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--cv-ink-muted);
+}
+.summary-strip strong {
+  font-size: 1.55rem;
+  line-height: 1.3;
+  letter-spacing: -0.05em;
+}
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: var(--gap);
+}
+.overview-grid > div,
+.overview-grid > aside {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--gap);
+}
+.overview-grid article {
+  padding: var(--pad);
+}
+.focus-banner {
+  border-radius: var(--r-lg);
+  color: white;
+  background:
+    linear-gradient(
+      90deg,
+      #192b85 0%,
+      #213391df 43%,
+      #17287370 73%,
+      #273ca810 98%
+    ),
+    url("/horizon.webp") 50% 48% / cover;
+  overflow-wrap: anywhere;
+  min-height: 216px;
+}
+.focus-banner > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #e1ebff;
+}
+.focus-banner > span svg {
+  font-size: 18px;
+}
+.focus-banner h2 {
+  font-size: clamp(1.4rem, 2vw, 1.85rem);
+  margin: 21px 0 8px;
+  max-width: 75%;
+  text-shadow: 0 1px 5px #0c1a70a1;
+}
+.focus-banner p {
+  max-width: min(68%, 360px);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: #f0f2ff;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.focus-banner button,
+.add-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: white;
+  color: #2239b6;
+  padding: 0 14px;
+  min-height: 38px;
+  border: none;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.focus-banner button:hover {
+  background: #edf0ff;
+}
+.focus-actions,
+.focus-banner > button {
+  margin-top: 19px;
+}
+.focus-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.focus-actions small {
+  color: white;
+}
+.agenda header a,
+.day-progress a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cv-primary);
+  font-weight: 600;
+  font-size: 0.83rem;
+}
+.agenda header a:hover,
+.day-progress a:hover {
+  text-decoration: underline;
+}
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin: 20px 0 14px;
+  gap: clamp(4px, 1vw, 14px);
+}
+.week-strip button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: var(--cv-ink-muted);
+  font-size: 0.77rem;
+  padding: 8px 0;
+  text-transform: capitalize;
+}
+.week-strip button:hover {
+  background: var(--cv-surface-soft);
+}
+.week-strip strong {
+  display: block;
+  font-size: 1rem;
+  margin-top: 4px;
+  color: var(--cv-ink);
+}
+.week-strip button[aria-current] {
+  border-color: var(--cv-primary);
+}
+.week-strip button[aria-pressed="true"] {
+  background: var(--cv-primary);
+  color: var(--cv-primary-ink);
+}
+.week-strip button[aria-pressed="true"] strong {
+  color: inherit;
+}
+.agenda ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.agenda-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 0;
+  border-top: 1px solid var(--cv-border);
+}
+.agenda-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.agenda-row strong {
+  display: block;
+  font-size: 0.93rem;
+  font-weight: 600;
+}
+.agenda-row:has([aria-pressed="true"]) strong {
+  color: var(--cv-ink-muted);
+  text-decoration: line-through;
+}
+.agenda-free,
+.day-progress p {
+  text-align: center;
+  color: var(--cv-ink-muted);
+  font-size: 0.875rem;
+}
+.agenda-free {
+  margin: 26px 0;
+}
+.add-line {
+  width: 100%;
+  background: transparent;
+  min-height: 42px;
+  border: 1px dashed var(--cv-border-strong);
+  color: var(--cv-primary);
+}
+.add-line:hover {
+  background: var(--cv-primary-soft);
+}
+.day-progress {
+  text-align: center;
+}
+.day-progress h2 {
+  text-align: left;
+}
+.progress-dial {
+  display: grid;
+  place-items: center;
+  width: 140px;
+  margin: 19px auto 12px;
+}
+.progress-dial > * {
+  grid-area: 1/1;
+}
+.progress-dial svg {
+  transform: rotate(-90deg);
+  width: 100%;
+  fill: none;
+  stroke: var(--cv-surface-soft);
+  stroke-width: 10;
+}
+.progress-dial circle + circle {
+  stroke: var(--cv-primary);
+  transition: stroke-dasharray 0.4s;
+}
+.progress-dial strong {
+  font-size: 1.8rem;
+  letter-spacing: -0.06em;
+}
+.day-progress a {
+  padding-top: 16px;
+  justify-content: center;
+  border-top: 1px solid var(--cv-border);
+  width: 100%;
+}
+.shortcuts h2 {
+  margin-bottom: 13px;
+}
+.shortcuts a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--cv-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 12px 6px;
+  margin-inline: -6px;
+  border-radius: 10px;
+}
+.shortcuts a > svg:first-child {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border-radius: 10px;
+}
+.shortcuts a > svg:last-child {
+  margin-left: auto;
+  color: var(--cv-ink-muted);
+}
+.shortcuts small {
+  display: block;
+  margin-top: 3px;
+}
+@media (max-width: 1150px) {
+  .summary-strip a {
+    column-gap: 9px;
+  }
+  .summary-strip svg {
+    width: 34px;
+    height: 34px;
+    padding: 8px;
+  }
+  .summary-strip span {
+    font-size: 0.74rem;
+  }
+  .overview {
+    --gap: 16px;
+  }
+}
+@media (max-width: 800px) {
+  .overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview-grid aside {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 690px) {
+  .summary-strip {
+    grid-template-columns: repeat(2, 1fr);
+    padding: 5px;
+  }
+  .summary-strip a {
+    padding: 11px;
+  }
+  .summary-strip a:nth-child(3)::before {
+    display: none;
+  }
+  .summary-strip strong {
+    font-size: 1.28rem;
+  }
+  .overview-grid aside {
+    display: flex;
+  }
+  .overview > header button {
+    width: 100%;
+  }
+  .focus-banner {
+    background-position: 40% 48%;
+    background-image:
+      linear-gradient(90deg, #192b85ed, #213391a6 78%, #17287359),
+      url("/horizon.webp");
+  }
+  .focus-banner h2 {
+    max-width: 92%;
+  }
+  .focus-banner p {
+    max-width: 80%;
+    text-shadow: 0 1px 4px #121863;
+  }
+  .week-strip button {
+    font-size: 0.69rem;
+  }
+  .week-strip strong {
+    font-size: 0.88rem;
+  }
+  .agenda-row {
+    gap: 8px;
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "taskhub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "TaskHub - Gerenciador Inteligente de Tarefas, Automações e Controle Remoto",
   "private": true,
   "type": "module",

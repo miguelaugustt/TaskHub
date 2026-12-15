@@ -1,11 +1,16 @@
 import React from "react";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
-import { Link, useNavigate } from "react-router-dom";
+import AuthLayout from "./AuthLayout";
+import {
+  FiEye,
+  FiEyeOff,
+  FiMail,
+  FiLock,
+  FiArrowRight,
+  FiUser,
+} from "react-icons/fi";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
-import BrandMark from "../../components/Brand/BrandMark";
-import ThemeIcon from "../../components/Common/ThemeIcon";
-import { useTheme } from "../../context/ThemeContext";
 import { evaluatePasswordStrength } from "../../utils/security";
 import { Button } from "../../components/Native/Button";
 import { Input } from "../../components/Native/Input";
@@ -24,7 +29,6 @@ const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const { register } = useAuth();
   const { showToast } = useToast();
-  const { isDark, toggleTheme } = useTheme();
 
   const strength = React.useMemo(
     () => evaluatePasswordStrength(password),
@@ -66,190 +70,142 @@ const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="cv-auth-shell animate-fade-in-down">
-      <aside className="cv-auth-editorial" aria-hidden="true">
-        <div>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
-            <BrandMark />
-            <span className="cv-brand-name">TaskHub</span>
-          </div>
+    <AuthLayout register error={error}>
+      <form onSubmit={handleSubmit}>
+        <div className="mb-3">
+          <label htmlFor="reg-name" className="d-block fw-semibold small mb-1">
+            Nome
+          </label>
+          <Input
+            id="reg-name"
+            name="reg-name"
+            leftIcon={<FiUser size={18} />}
+            type="text"
+            placeholder="Seu nome"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={80}
+            autoComplete="name"
+            required
+            fullWidth
+          />
         </div>
 
-        <div style={{ maxWidth: "440px" }}>
-          <h2 className="cv-display" style={{ fontSize: "2.05rem", marginBottom: "14px" }}>
-            Comece com o essencial. O resto cresce no seu ritmo.
-          </h2>
-          <p style={{ color: "var(--cv-ink-muted)", fontSize: "1rem", margin: 0 }}>
-            Suas tarefas ficam protegidas localmente com criptografia PBKDF2 ou sincronizadas com segurança na sua conta.
-          </p>
+        <div className="mb-3">
+          <label htmlFor="reg-email" className="d-block fw-semibold small mb-1">
+            E-mail
+          </label>
+          <Input
+            id="reg-email"
+            name="reg-email"
+            leftIcon={<FiMail size={18} />}
+            spellCheck={false}
+            type="email"
+            placeholder="voce@exemplo.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+            fullWidth
+          />
         </div>
 
-        <div style={{ display: "flex", gap: "18px", flexWrap: "wrap", color: "var(--cv-ink-muted)", fontSize: "0.85rem" }}>
-          <span>• Claro e escuro pensados para descanso visual</span>
-          <span>• Backup JSON a qualquer hora</span>
-        </div>
-      </aside>
-
-      <div className="cv-auth-form-pane">
-        <div className="cv-auth-box">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <BrandMark style={{ width: "36px", height: "36px" }} />
-              <span className="cv-brand-name">TaskHub</span>
-            </div>
-            <button
-              type="button"
-              className="th-btn th-btn-ghost"
-              style={{ minHeight: "36px", padding: "0 10px", fontSize: "0.85rem" }}
-              onClick={toggleTheme}
-              aria-label="Alternar tema"
-            >
-              <ThemeIcon isDark={isDark} />
-              <span>{isDark ? "Claro" : "Escuro"}</span>
-            </button>
-          </div>
-
-          <h1 className="cv-display" style={{ fontSize: "1.6rem", margin: "0 0 6px" }}>
-            Criar seu espaço
-          </h1>
-          <p style={{ color: "var(--cv-ink-muted)", fontSize: "0.9375rem", margin: "0 0 20px" }}>
-            Leva menos de um minuto.
-          </p>
-
-          {error && (
-            <div
-              role="alert"
-              style={{
-                background: "var(--cv-danger-soft)",
-                border: "1px solid var(--cv-danger)",
-                borderRadius: "var(--r-sm)",
-                color: "var(--cv-danger-ink)",
-                padding: "10px 12px",
-                fontSize: "0.875rem",
-                marginBottom: "16px",
-              }}
-            >
-              {error}
+        <div className="mb-3">
+          <label htmlFor="reg-pass" className="d-block fw-semibold small mb-1">
+            Senha
+          </label>
+          <Input
+            id="reg-pass"
+            name="reg-pass"
+            leftIcon={<FiLock size={18} />}
+            type={showPassword ? "text" : "password"}
+            placeholder="Crie uma senha"
+            helperText="Use 8 ou mais caracteres, com letras e números."
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            required
+            fullWidth
+            rightIcon={
+              <button
+                type="button"
+                className="th-icon-btn"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+              >
+                {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+              </button>
+            }
+          />
+          {password.length > 0 && (
+            <div className="mt-2">
+              <span className="strength-label" aria-live="polite">
+                Força da senha · {strength.label}
+              </span>
+              <Progress
+                value={strength.score * 25}
+                max={100}
+                label={`Força da senha: ${strength.label}`}
+                variant={
+                  strength.color as
+                    "success" | "warning" | "danger" | "info" | "default"
+                }
+              />
             </div>
           )}
-
-          <form onSubmit={handleSubmit}>
-            <div className="mb-3">
-              <label htmlFor="reg-name" className="d-block fw-semibold small mb-1">
-                Como prefere ser chamado?
-              </label>
-              <Input
-                id="reg-name"
-                type="text"
-                placeholder="Ex.: Clara Mendes"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={80}
-                autoComplete="name"
-                required
-                autoFocus
-                fullWidth
-              />
-            </div>
-
-            <div className="mb-3">
-              <label htmlFor="reg-email" className="d-block fw-semibold small mb-1">
-                E-mail
-              </label>
-              <Input
-                id="reg-email"
-                type="email"
-                placeholder="voce@exemplo.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                required
-                fullWidth
-              />
-            </div>
-
-            <div className="mb-3">
-              <label htmlFor="reg-pass" className="d-block fw-semibold small mb-1">
-                Senha
-              </label>
-              <Input
-                id="reg-pass"
-                type={showPassword ? "text" : "password"}
-                placeholder="Mínimo 8 caracteres, letras e números"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="new-password"
-                required
-                fullWidth
-                rightIcon={
-                  <button
-                    type="button"
-                    className="th-icon-btn th-input-icon-right"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                  >
-                    {showPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
-                  </button>
-                }
-              />
-              {password.length > 0 && (
-                <div className="mt-2">
-                  <Progress
-                    value={strength.score * 25}
-                    max={100}
-                    showLabel
-                    label={`Força da senha: ${strength.label}`}
-                    variant={strength.color as "success" | "warning" | "danger" | "info" | "default"}
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="mb-4">
-              <label htmlFor="reg-confirm" className="d-block fw-semibold small mb-1">
-                Confirmar senha
-              </label>
-              <Input
-                id="reg-confirm"
-                type={showConfirmPassword ? "text" : "password"}
-                placeholder="Repita sua senha"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                autoComplete="new-password"
-                required
-                fullWidth
-                rightIcon={
-                  <button
-                    type="button"
-                    className="th-icon-btn th-input-icon-right"
-                    onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    aria-label={showConfirmPassword ? "Ocultar confirmação" : "Mostrar confirmação"}
-                  >
-                    {showConfirmPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
-                  </button>
-                }
-              />
-            </div>
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              disabled={isSubmitting}
-              fullWidth
-            >
-              {isSubmitting ? "Preparando espaço..." : "Criar conta"}
-            </Button>
-          </form>
-
-          <div className="text-center mt-3">
-            <Link to="/login" style={{ color: "var(--cv-ink-muted)", textDecoration: "none", fontSize: "0.875rem" }}>
-              Já tem conta? <strong style={{ color: "var(--cv-primary)" }}>Entrar</strong>
-            </Link>
-          </div>
         </div>
-      </div>
-    </div>
+
+        <div className="mb-4">
+          <label
+            htmlFor="reg-confirm"
+            className="d-block fw-semibold small mb-1"
+          >
+            Confirmar senha
+          </label>
+          <Input
+            id="reg-confirm"
+            name="reg-confirm"
+            leftIcon={<FiLock size={18} />}
+            type={showConfirmPassword ? "text" : "password"}
+            placeholder="Repita sua senha"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            autoComplete="new-password"
+            required
+            fullWidth
+            rightIcon={
+              <button
+                type="button"
+                className="th-icon-btn"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={
+                  showConfirmPassword
+                    ? "Ocultar confirmação"
+                    : "Mostrar confirmação"
+                }
+              >
+                {showConfirmPassword ? (
+                  <FiEyeOff size={18} />
+                ) : (
+                  <FiEye size={18} />
+                )}
+              </button>
+            }
+          />
+        </div>
+
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          loading={isSubmitting}
+          rightIcon={<FiArrowRight size={19} />}
+          fullWidth
+        >
+          {isSubmitting ? "Criando conta…" : "Criar conta"}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 };
 

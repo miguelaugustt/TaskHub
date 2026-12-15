@@ -1,11 +1,9 @@
 import React from "react";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import AuthLayout from "./AuthLayout";
+import { FiEye, FiEyeOff, FiMail, FiLock, FiArrowRight } from "react-icons/fi";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
-import BrandMark from "../../components/Brand/BrandMark";
-import ThemeIcon from "../../components/Common/ThemeIcon";
-import { useTheme } from "../../context/ThemeContext";
 import { safeInternalPath } from "../../utils/security";
 import { Button } from "../../components/Native/Button";
 import { Input } from "../../components/Native/Input";
@@ -22,7 +20,6 @@ const LoginPage: React.FC = () => {
   const location = useLocation();
   const { login } = useAuth();
   const { showToast } = useToast();
-  const { isDark, toggleTheme } = useTheme();
 
   const redirectTarget = safeInternalPath(
     (location.state as { from?: { pathname?: string } } | null)?.from?.pathname,
@@ -50,152 +47,83 @@ const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="cv-auth-shell animate-fade-in-down">
-      {/* Coluna editorial (Desktop) */}
-      <aside className="cv-auth-editorial" aria-hidden="true">
-        <div>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
-            <BrandMark />
-            <span className="cv-brand-name">TaskHub</span>
-          </div>
+    <AuthLayout error={error}>
+      <form onSubmit={handleSubmit}>
+        <div className="mb-3">
+          <label
+            htmlFor="login-email"
+            className="d-block fw-semibold small mb-1"
+          >
+            E-mail
+          </label>
+          <Input
+            id="login-email"
+            name="login-email"
+            leftIcon={<FiMail size={18} />}
+            spellCheck={false}
+            type="email"
+            placeholder="voce@exemplo.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+            fullWidth
+          />
         </div>
 
-        <div style={{ maxWidth: "440px" }}>
-          <img src="/taskhub-mark.svg" alt="" width="88" height="88" style={{ marginBottom: "22px" }} />
-
-          <h2 className="cv-display" style={{ fontSize: "2.1rem", marginBottom: "14px" }}>
-            Um caderno calmo para os seus dias e rotinas no computador.
-          </h2>
-          <p style={{ color: "var(--cv-ink-muted)", fontSize: "1rem", margin: 0 }}>
-            Organize prazos, visualize sua agenda, acompanhe dispositivos conectados e dispare scripts locais com clareza.
-          </p>
-        </div>
-
-        <div style={{ display: "flex", gap: "18px", flexWrap: "wrap", color: "var(--cv-ink-muted)", fontSize: "0.85rem" }}>
-          <span>• Sem ruído visual</span>
-          <span>• Tarefas e Kanban</span>
-          <span>• Automações locais seguras</span>
-        </div>
-      </aside>
-
-      {/* Coluna de formulário */}
-      <div className="cv-auth-form-pane">
-        <div className="cv-auth-box">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "22px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <BrandMark style={{ width: "36px", height: "36px" }} />
-              <span className="cv-brand-name">TaskHub</span>
-            </div>
-            <button
-              type="button"
-              className="th-btn th-btn-ghost"
-              style={{ minHeight: "36px", padding: "0 10px", fontSize: "0.85rem" }}
-              onClick={toggleTheme}
-              aria-label="Alternar tema"
-            >
-              <ThemeIcon isDark={isDark} />
-              <span>{isDark ? "Claro" : "Escuro"}</span>
-            </button>
-          </div>
-
-          <h1 className="cv-display" style={{ fontSize: "1.65rem", margin: "0 0 6px" }}>
-            Abrir seu caderno
-          </h1>
-          <p style={{ color: "var(--cv-ink-muted)", fontSize: "0.9375rem", margin: "0 0 22px" }}>
-            Entre para continuar de onde parou.
-          </p>
-
-          {error && (
-            <div
-              role="alert"
-              style={{
-                background: "var(--cv-danger-soft)",
-                border: "1px solid var(--cv-danger)",
-                borderRadius: "var(--r-sm)",
-                color: "var(--cv-danger-ink)",
-                padding: "10px 12px",
-                fontSize: "0.875rem",
-                marginBottom: "16px",
-              }}
-            >
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit}>
-            <div className="mb-3">
-              <label htmlFor="login-email" className="d-block fw-semibold small mb-1">
-                E-mail
-              </label>
-              <Input
-                id="login-email"
-                type="email"
-                placeholder="voce@exemplo.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                required
-                autoFocus
-                fullWidth
-              />
-            </div>
-
-            <div className="mb-3">
-              <label htmlFor="login-password" className="d-block fw-semibold small mb-1">
-                Senha
-              </label>
-              <Input
-                id="login-password"
-                type={showPassword ? "text" : "password"}
-                placeholder="Sua senha"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                required
-                fullWidth
-                rightIcon={
-                  <button
-                    type="button"
-                    className="th-icon-btn th-input-icon-right"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                  >
-                    {showPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
-                  </button>
-                }
-              />
-            </div>
-
-            <div className="d-flex justify-content-between align-items-center mb-4">
-              <label className="d-flex align-items-center gap-2 cursor-pointer mb-0 small">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                />
-                Lembrar neste aparelho
-              </label>
-              <Link
-                to="/register"
-                style={{ color: "var(--cv-primary)", fontWeight: 600, fontSize: "0.875rem", textDecoration: "none" }}
+        <div className="mb-3">
+          <label
+            htmlFor="login-password"
+            className="d-block fw-semibold small mb-1"
+          >
+            Senha
+          </label>
+          <Input
+            id="login-password"
+            name="login-password"
+            leftIcon={<FiLock size={18} />}
+            type={showPassword ? "text" : "password"}
+            placeholder="Digite sua senha"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+            fullWidth
+            rightIcon={
+              <button
+                type="button"
+                className="th-icon-btn"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
               >
-                Criar conta
-              </Link>
-            </div>
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              disabled={isSubmitting}
-              fullWidth
-            >
-              {isSubmitting ? "Abrindo..." : "Entrar"}
-            </Button>
-          </form>
+                {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+              </button>
+            }
+          />
         </div>
-      </div>
-    </div>
+
+        <div className="d-flex justify-content-between align-items-center mb-4">
+          <label className="d-flex align-items-center gap-2 cursor-pointer mb-0 small">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+            />
+            Manter conectado
+          </label>
+        </div>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          loading={isSubmitting}
+          rightIcon={<FiArrowRight size={19} />}
+          fullWidth
+        >
+          {isSubmitting ? "Entrando…" : "Entrar"}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 };
 

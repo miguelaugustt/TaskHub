@@ -5,9 +5,9 @@ Add-Type -AssemblyName System.Drawing
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
 $publicDir = Join-Path $repoRoot "site\public"
 $windowsBuildDir = Join-Path $repoRoot "windows\build"
-$iconBg = [System.Drawing.ColorTranslator]::FromHtml("#315B48")
-$paper = [System.Drawing.ColorTranslator]::FromHtml("#FFFEFA")
-$terracotta = [System.Drawing.ColorTranslator]::FromHtml("#BD6249")
+$iconBg = [System.Drawing.ColorTranslator]::FromHtml("#4355ED")
+$paper = [System.Drawing.ColorTranslator]::FromHtml("#FFFFFF")
+$fold = [System.Drawing.ColorTranslator]::FromHtml("#B6CCFF")
 
 function New-LogoBitmap([int]$size, [bool]$foregroundOnly = $false) {
   $bmp = New-Object System.Drawing.Bitmap($size, $size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -28,28 +28,22 @@ function New-LogoBitmap([int]$size, [bool]$foregroundOnly = $false) {
     $graphics.FillPath($bgBrush, $bg)
   }
 
-  $linePen = New-Object System.Drawing.Pen($paper, 3.5)
-  $linePen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-  $linePen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-  $graphics.DrawLine($linePen, 19, 18, 27, 26)
-  $graphics.DrawLine($linePen, 45, 18, 37, 26)
-  $graphics.DrawLine($linePen, 45, 46, 37, 38)
-
   $paperBrush = New-Object System.Drawing.SolidBrush($paper)
-  foreach ($point in @(@(10, 10), @(44, 10), @(44, 44))) {
-    $graphics.FillEllipse($paperBrush, $point[0], $point[1], 10, 10)
+  $foldBrush = New-Object System.Drawing.SolidBrush($fold)
+  function Draw-Facet($brush, [int[]]$points) {
+    $vertices = for ($i = 0; $i -lt $points.Count; $i += 2) {
+      [System.Drawing.PointF]::new($points[$i], $points[$i+1])
+    }
+    $graphics.FillPolygon($brush, [System.Drawing.PointF[]]$vertices)
   }
-  $accentBrush = New-Object System.Drawing.SolidBrush($terracotta)
-  $graphics.FillEllipse($accentBrush, 22, 22, 20, 20)
-  $checkPen = New-Object System.Drawing.Pen($paper, 3.5)
-  $checkPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-  $checkPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-  $graphics.DrawLine($checkPen, 27.5, 32.5, 30.8, 35.8)
-  $graphics.DrawLine($checkPen, 30.8, 35.8, 37.1, 28.4)
+  Draw-Facet $foldBrush @(8,30,22,30,34,47,20,47)
+  Draw-Facet $paperBrush @(20,47,42,16,56,16,34,47)
+  Draw-Facet $paperBrush @(14,23,19,16,35,16,30,23)
 
   $graphics.Dispose()
   if (-not $foregroundOnly) { $bg.Dispose(); $bgBrush.Dispose() }
-  $linePen.Dispose(); $paperBrush.Dispose(); $accentBrush.Dispose(); $checkPen.Dispose()
+  $paperBrush.Dispose()
+  $foldBrush.Dispose()
   return $bmp
 }
 

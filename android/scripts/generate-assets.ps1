@@ -17,8 +17,8 @@ if (-not (Test-Path $foregroundSource)) {
   throw "Logo adaptativo não encontrado em $foregroundSource. Rode npm run brand:assets primeiro."
 }
 
-$paper = [System.Drawing.ColorTranslator]::FromHtml("#F6F5EF")
-$charcoal = [System.Drawing.ColorTranslator]::FromHtml("#171C18")
+$paper = [System.Drawing.ColorTranslator]::FromHtml("#F7F8FC")
+$charcoal = [System.Drawing.ColorTranslator]::FromHtml("#101116")
 
 function New-Canvas([int]$w, [int]$h) {
   $bmp = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)

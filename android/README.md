@@ -112,4 +112,4 @@ assinado com sua própria keystore.
 - O `localStorage` do WebView persiste entre sessões do app (dados no aparelho).
 - Para usar o Supabase, configure as variáveis do site antes do `android:sync`,
   igual ao build web/Windows.
-- Versão do app: `versionName "1.0"` / `versionCode 1` em `android/app/build.gradle`.
+- Versão do app: `versionName "1.1.0"` / `versionCode 4` em `android/app/build.gradle`.

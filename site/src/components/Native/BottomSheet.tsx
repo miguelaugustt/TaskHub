@@ -1,3 +1,4 @@
+import { useDialog } from "./useDialog";
 import React from "react";
 import { createPortal } from "react-dom";
 
@@ -22,20 +23,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   closeOnOverlayClick = true,
   closeOnEscape = true,
 }) => {
-  React.useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && closeOnEscape) {
-        onClose();
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
-    };
-  }, [isOpen, closeOnEscape, onClose]);
+  const dialogRef = useDialog(isOpen, onClose,closeOnEscape);
 
   if (!isOpen) return null;
 
@@ -43,6 +31,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
     <div
       className="th-bottom-sheet-overlay"
       onClick={closeOnOverlayClick ? onClose : undefined}
+      ref={dialogRef} tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? "bottom-sheet-title" : undefined}

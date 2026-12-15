@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Paleta Caderno Vivo (tema escuro: Carvão & Pergaminho) -->
-    <color name="colorPrimary">#8FB99B</color>
-    <color name="colorPrimaryDark">#7EAA8B</color>
-    <color name="colorAccent">#E19A7F</color>
+    <!-- Paleta TaskHub (tema escuro) -->
+    <color name="colorPrimary">#A3AEFF</color>
+    <color name="colorPrimaryDark">#8793FF</color>
+    <color name="colorAccent">#A3AEFF</color>
 
-    <color name="cv_bg">#171C18</color>
-    <color name="cv_surface">#202721</color>
-    <color name="cv_ink">#F1F0E8</color>
-    <color name="cv_primary">#8FB99B</color>
-    <color name="cv_accent">#E19A7F</color>
-    <color name="splash_background">#171C18</color>
+    <color name="cv_bg">#101116</color>
+    <color name="cv_surface">#191B22</color>
+    <color name="cv_ink">#F5F6FC</color>
+    <color name="cv_primary">#A3AEFF</color>
+    <color name="cv_accent">#A3AEFF</color>
+    <color name="splash_background">#101116</color>
 </resources>

@@ -8,8 +8,8 @@ import type { Task } from "../types";
  * usam import dinâmico e só agem quando `Capacitor.isNativePlatform()` é true.
  */
 
-const STATUS_BG_LIGHT = "#F1F4EF";
-const STATUS_BG_DARK = "#101B1E";
+const STATUS_BG_LIGHT = "#F7F8FC";
+const STATUS_BG_DARK = "#101116";
 const NOTIFICATION_CHANNEL_ID = "taskhub-reminders";
 /** Mesmo aviso antecipado do app web/Windows: 5 minutos antes do vencimento. */
 const REMINDER_LEAD_MS = 5 * 60 * 1000;
@@ -108,7 +108,7 @@ export async function notifyNative(
           body,
           channelId: NOTIFICATION_CHANNEL_ID,
           smallIcon: "ic_stat_taskhub",
-          iconColor: "#315B48",
+          iconColor: "#4355ED",
           isExactNotification: false,
           schedule: { at: new Date(Date.now() + 1_000) },
         },
@@ -187,7 +187,7 @@ export async function scheduleTaskReminders(tasks: Task[]): Promise<void> {
         body: task.title,
         channelId: NOTIFICATION_CHANNEL_ID,
         smallIcon: "ic_stat_taskhub",
-        iconColor: "#315B48",
+        iconColor: "#4355ED",
         isExactNotification: exactAllowed,
         schedule: { at: new Date(when), allowWhileIdle: true },
       }));

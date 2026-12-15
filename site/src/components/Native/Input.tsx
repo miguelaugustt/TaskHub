@@ -61,7 +61,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             aria-describedby={errorId || helperId}
             {...props}
           />
-          {rightIcon && <span className="th-input-icon th-input-icon-right" aria-hidden="true">{rightIcon}</span>}
+          {rightIcon && <span className="th-input-icon th-input-icon-right">{rightIcon}</span>}
         </div>
         {error && <span id={errorId} className="th-input-error-text" role="alert">{error}</span>}
         {helperText && !error && <span id={helperId} className="th-input-helper-text">{helperText}</span>}

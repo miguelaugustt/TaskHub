@@ -1,3 +1,5 @@
+import EmptyArt from "../../components/Brand/EmptyArt";
+import {FiPlus,FiLock} from "react-icons/fi";
 import React from "react";
 import type { Automation, AutomationPermission } from "../../types";
 import { useData } from "../../context/DataContext";
@@ -196,7 +198,7 @@ const AutomationsPage: React.FC = () => {
             Automações
           </h1>
           <p className="page-subtitle mt-1">
-            Scripts locais validados (.bat, .cmd, .ps1) com permissões explícitas. No aplicativo Windows, rodam no computador enquanto o TaskHub estiver aberto.
+            Agende scripts locais para rodar enquanto o TaskHub estiver aberto no Windows.
           </p>
         </div>
 
@@ -206,13 +208,12 @@ const AutomationsPage: React.FC = () => {
           style={{ padding: "0 18px" }}
           onClick={openCreateModal}
         >
-          + Nova automação
+          <FiPlus/> Nova automação
         </button>
       </header>
 
       {/* Resumo */}
-      <div
-        style={{
+      <div className="metric-cards" style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
           gap: "12px",
@@ -234,12 +235,13 @@ const AutomationsPage: React.FC = () => {
       </div>
 
       {automations.length === 0 ? (
-        <div className="th-card p-5 text-center">
+        <div className="th-card studio-empty">
+          <EmptyArt kind="automations"/>
           <h2 className="cv-display" style={{ margin: "0 0 8px", fontSize: "1.35rem" }}>
-            Nenhuma rotina automatizada ainda
+            Crie sua primeira automação
           </h2>
           <p className="text-muted mb-3" style={{ maxWidth: "52ch", margin: "0 auto" }}>
-            Cadastre scripts locais do seu computador para backups ou tarefas repetitivas — você sempre escolhe as permissões e confirma antes de rodar.
+            Escolha um script .bat, .cmd ou .ps1, defina as permissões e programe um horário.
           </p>
           <button
             type="button"
@@ -247,14 +249,14 @@ const AutomationsPage: React.FC = () => {
             style={{ padding: "0 18px" }}
             onClick={openCreateModal}
           >
-            Cadastrar primeira automação
+            Cadastrar automação
           </button>
         </div>
       ) : (
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%,310px), 1fr))",
             gap: "16px",
           }}
         >
@@ -321,7 +323,7 @@ const AutomationsPage: React.FC = () => {
                         key={perm}
                         className={`cv-chip ${perm === "execute" ? "cv-chip-alta" : "cv-chip-primary"}`}
                       >
-                        🔒 {label}
+                        <FiLock/> {label}
                       </span>
                     );
                   })}
@@ -378,7 +380,7 @@ const AutomationsPage: React.FC = () => {
       <Modal
         isOpen={formModalOpen}
         onClose={() => setFormModalOpen(false)}
-        title={editingAutomation ? "Editar Automação" : "Nova Automação"}
+        title={editingAutomation ? "Editar automação" : "Nova automação"}
         size="lg"
       >
         <form onSubmit={handleSaveAutomation}>
@@ -398,9 +400,8 @@ const AutomationsPage: React.FC = () => {
           )}
 
           <div className="mb-3">
-            <label className="d-block fw-semibold small mb-1">Nome da rotina *</label>
-            <Input
-              placeholder="Ex.: Backup diário de documentos"
+            <Input label="Nome da rotina"
+              placeholder="Ex.: Backup diário"
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={80}
@@ -410,8 +411,7 @@ const AutomationsPage: React.FC = () => {
           </div>
 
           <div className="mb-3">
-            <label className="d-block fw-semibold small mb-1">Caminho do script *</label>
-            <Input
+            <Input label="Caminho do script"
               placeholder="C:\Scripts\backup.bat"
               value={filePath}
               onChange={(e) => setFilePath(e.target.value)}
@@ -425,9 +425,8 @@ const AutomationsPage: React.FC = () => {
           </div>
 
           <div className="mb-3">
-            <label className="d-block fw-semibold small mb-1">O que ela faz?</label>
-            <Textarea
-              placeholder="Descreva rapidamente para lembrar depois..."
+            <Textarea label="O que ela faz?"
+              placeholder="Descreva a rotina…"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={400}
@@ -437,14 +436,11 @@ const AutomationsPage: React.FC = () => {
 
           <div className="mb-3 d-flex flex-column gap-2">
             <div className="d-flex justify-content-between align-items-center">
-              <span className="fw-semibold small">Horário diário (opcional)</span>
-              <label className="d-flex align-items-center gap-2 cursor-pointer mb-0 small">
-                <Switch checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-                Ativa
-              </label>
+              <label htmlFor="automation-time" className="fw-semibold small">Horário diário (opcional)</label>
+              <Switch label="Ativa" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
             </div>
             <Input
-              type="time"
+              id="automation-time" type="time"
               value={scheduleTime}
               onChange={(e) => setScheduleTime(e.target.value)}
               fullWidth
@@ -452,7 +448,7 @@ const AutomationsPage: React.FC = () => {
           </div>
 
           <div className="mb-4">
-            <span className="d-block fw-semibold small mb-2">Selos de permissão</span>
+            <span className="d-block fw-semibold small mb-2">Permissões</span>
             <div className="d-flex flex-wrap gap-3">
               {PERMISSION_OPTIONS.map((opt) => (
                 <label key={opt.key} className="d-flex align-items-center gap-2 cursor-pointer small">

@@ -1,3 +1,5 @@
+import EmptyArt from "../../components/Brand/EmptyArt";
+import { FiPlus, FiMonitor } from "react-icons/fi";
 import React from "react";
 import type { Device } from "../../types";
 import { useData } from "../../context/DataContext";
@@ -59,7 +61,7 @@ const DevicesPage: React.FC = () => {
       name: cleanName,
       type: newDeviceMaster ? "master" : "secondary",
       connected: true,
-      agentVersion: "1.0.0",
+      agentVersion: "1.1.0",
       os: newDeviceOs,
       isActive: true,
     });
@@ -101,10 +103,10 @@ const DevicesPage: React.FC = () => {
       >
         <div>
           <h1 id="devices-title" className="page-title">
-            Meus Dispositivos
+            Dispositivos
           </h1>
           <p className="page-subtitle mt-1">
-            Gerencie a lista de aparelhos desta conta. Para sincronizar dados, entre nela nos outros dispositivos.
+            Organize os aparelhos que você usa com o TaskHub.
           </p>
         </div>
 
@@ -114,7 +116,7 @@ const DevicesPage: React.FC = () => {
           style={{ padding: "0 18px" }}
           onClick={handleOpenPair}
         >
-          + Adicionar aparelho
+          <FiPlus/> Adicionar aparelho
         </button>
       </header>
 
@@ -122,7 +124,6 @@ const DevicesPage: React.FC = () => {
         {/* Dispositivo Principal */}
         <article
           className="cv-focus-card"
-          style={{ borderLeftColor: "var(--cv-primary)" }}
           aria-labelledby="master-device-heading"
         >
           <div
@@ -136,7 +137,7 @@ const DevicesPage: React.FC = () => {
           >
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
-                <span className="cv-chip cv-chip-primary">★ Dispositivo principal</span>
+                <span className="cv-chip cv-chip-primary"><FiMonitor/> Dispositivo principal</span>
                 {masterDevice && (
                   <span className={`cv-chip ${masterDevice.connected ? "cv-chip-success" : "cv-chip-urgente"}`}>
                     {masterDevice.connected ? "Ativo na lista" : "Pausado na lista"}
@@ -145,7 +146,7 @@ const DevicesPage: React.FC = () => {
               </div>
 
               <h2 id="master-device-heading" className="cv-display" style={{ margin: "0 0 4px", fontSize: "1.35rem" }}>
-                {masterDevice ? masterDevice.name : "Nenhum dispositivo principal definido"}
+                {masterDevice ? masterDevice.name : "Escolha seu computador principal"}
               </h2>
 
               <p className="mb-0 small text-muted">
@@ -156,7 +157,7 @@ const DevicesPage: React.FC = () => {
                     adicionado {formatRelativeTime(masterDevice.lastConnected)}
                   </>
                 ) : (
-                  "Defina um computador principal para executar suas automações."
+                  "Adicione o computador Windows que vai executar suas automações."
                 )}
               </p>
             </div>
@@ -193,11 +194,12 @@ const DevicesPage: React.FC = () => {
 
           {secondaryDevices.length === 0 ? (
             <div className="text-center py-4">
+              <EmptyArt kind="devices"/>
               <p className="cv-display mb-1" style={{ fontSize: "1.1rem" }}>
                 Nenhum outro dispositivo vinculado
               </p>
               <p className="text-muted small mb-3">
-                Entre com a mesma conta TaskHub nos outros aparelhos para receber suas tarefas e alterações. Esta lista é apenas para organização.
+                Para sincronizar tarefas, entre com a mesma conta em cada aparelho. Adicionar à lista serve apenas para organização.
               </p>
               <Button variant="outline" size="sm" onClick={handleOpenPair}>
                 Adicionar aparelho à lista
@@ -262,15 +264,14 @@ const DevicesPage: React.FC = () => {
         </article>
 
         {/* Resumo */}
-        <div
-          style={{
+        <div className="metric-cards" style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
             gap: "12px",
           }}
         >
           <div className="th-card p-3">
-            <div className="cv-stat-label">Ativos na lista</div>
+            <div className="cv-stat-label">Ativos</div>
             <div className="cv-display cv-tabular" style={{ fontSize: "1.65rem", fontWeight: 700, color: "var(--cv-success-ink)" }}>
               {devices.filter((d) => d.connected).length}
             </div>
@@ -282,7 +283,7 @@ const DevicesPage: React.FC = () => {
             </div>
           </div>
           <div className="th-card p-3">
-            <div className="cv-stat-label">Total na conta</div>
+            <div className="cv-stat-label">Total</div>
             <div className="cv-display cv-tabular" style={{ fontSize: "1.65rem", fontWeight: 700 }}>
               {devices.length}
             </div>
@@ -307,13 +308,12 @@ const DevicesPage: React.FC = () => {
             }}
           >
             <p className="mb-0 text-start">
-              Para sincronizar dados, instale o TaskHub no outro aparelho e entre com esta mesma conta Supabase. O registro abaixo só organiza a lista de aparelhos.
+              Este cadastro organiza sua lista. Para sincronizar dados, entre no outro aparelho com a mesma conta na nuvem.
             </p>
           </div>
 
           <div className="mb-3">
-            <label className="d-block fw-semibold small mb-1">Nome do dispositivo *</label>
-            <Input
+            <Input label="Nome do dispositivo"
               placeholder="Ex.: Notebook Pessoal"
               value={newDeviceName}
               onChange={(e) => setNewDeviceName(e.target.value)}
@@ -324,8 +324,7 @@ const DevicesPage: React.FC = () => {
           </div>
 
           <div className="mb-3">
-            <label className="d-block fw-semibold small mb-1">Sistema operacional</label>
-            <Select
+            <Select label="Sistema operacional"
               options={[
                 { value: "windows", label: "Windows" },
                 { value: "linux", label: "Linux" },
@@ -340,13 +339,10 @@ const DevicesPage: React.FC = () => {
           </div>
 
           <div className="mb-4">
-            <label className="d-flex align-items-center gap-2 cursor-pointer mb-0 small">
-              <Switch
+            <Switch label="Definir como dispositivo principal"
                 checked={newDeviceMaster}
                 onChange={(e) => setNewDeviceMaster(e.target.checked)}
               />
-              Definir como dispositivo principal
-            </label>
           </div>
 
           <div className="d-flex justify-content-end gap-2">

@@ -160,20 +160,15 @@ const Navbar: React.FC = () => {
 
   return (
     <>
-      {/* Sidebar acolhedora (Desktop >= 992px) */}
+      {/* Barra lateral (Desktop >= 992px) */}
       <aside className="cv-sidebar" aria-label="Navegação lateral">
         <NavLink to="/dashboard" className="cv-brand-lockup mb-3">
           <BrandMark />
-          <div>
-            <div className="cv-brand-name">TaskHub</div>
-            <div style={{ fontSize: "0.72rem", color: "var(--cv-ink-muted)" }}>
-              Caderno Vivo
-            </div>
-          </div>
+          <span className="cv-brand-name">TaskHub</span>
         </NavLink>
 
         <nav style={{ display: "flex", flexDirection: "column", gap: "2px", flex: 1 }}>
-          <div className="cv-nav-group-label">Rotina</div>
+          <div className="cv-nav-group-label">Organização</div>
           {NAV_ITEMS.filter((i) => i.group === "rotina").map((item) => {
             const badge = renderBadge(item.path);
             return (
@@ -190,7 +185,7 @@ const Navbar: React.FC = () => {
             );
           })}
 
-          <div className="cv-nav-group-label mt-2">Sistema</div>
+          <div className="cv-nav-group-label mt-2">Ferramentas</div>
           {NAV_ITEMS.filter((i) => i.group === "sistema").map((item) => {
             const badge = renderBadge(item.path);
             return (
@@ -209,7 +204,7 @@ const Navbar: React.FC = () => {
 
         {/* Ações rápidas e perfil no rodapé da sidebar */}
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", paddingTop: "12px", borderTop: "1px solid var(--cv-border)" }}>
-          <div style={{ display: "flex", gap: "8px" }}>
+          <div className="side-tools">
             <button
               type="button"
               className="th-btn th-btn-ghost"
@@ -220,12 +215,12 @@ const Navbar: React.FC = () => {
               title="Enviar e receber alterações"
             >
               <IconRefresh spinning={isSyncing} />
-              <span>Atualizar</span>
+              <span className="visually-hidden">Atualizar</span>
             </button>
             <button
               type="button"
               className="th-btn th-btn-ghost flex-grow-1"
-              style={{ minHeight: "40px", fontSize: "0.85rem", justifyContent: "flex-start", padding: "0 10px" }}
+              style={{ minHeight: "40px", fontSize: "0.85rem", justifyContent: "center", padding: "0 8px" }}
               onClick={() => openActivity("notifications")}
             >
               <IconBell />
@@ -267,7 +262,7 @@ const Navbar: React.FC = () => {
                 {user?.name || "Você"}
               </div>
               <div style={{ fontSize: "0.72rem", color: "var(--cv-ink-muted)" }}>
-                {activeDevices > 0 ? `${activeDevices} aparelhos na lista` : "Sua conta TaskHub"}
+                {activeDevices > 0 ? `${activeDevices} ${activeDevices===1?'aparelho ativo':'aparelhos ativos'}` : "Minha conta"}
               </div>
             </div>
             <button
@@ -350,7 +345,7 @@ const Navbar: React.FC = () => {
       <BottomSheet
         isOpen={moreOpen}
         onClose={() => setMoreOpen(false)}
-        title="Mais do seu caderno"
+        title="Mais opções"
       >
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           <button
@@ -363,9 +358,9 @@ const Navbar: React.FC = () => {
             }}
           >
             <span style={{ display: "flex", alignItems: "center", gap: "10px", fontWeight: 600 }}>
-              <IconDevices /> Meus Dispositivos
+              <IconDevices /> Dispositivos
             </span>
-            <span className="cv-chip cv-chip-primary cv-tabular">{activeDevices} ativos na lista</span>
+            <span className="cv-chip cv-chip-primary cv-tabular">{activeDevices} {activeDevices===1?"ativo":"ativos"}</span>
           </button>
 
           <button
@@ -378,7 +373,7 @@ const Navbar: React.FC = () => {
             }}
           >
             <span style={{ display: "flex", alignItems: "center", gap: "10px", fontWeight: 600 }}>
-              <IconBell /> Histórico e Avisos
+              <IconBell /> Histórico e avisos
             </span>
           </button>
 

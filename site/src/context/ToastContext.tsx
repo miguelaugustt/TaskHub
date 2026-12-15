@@ -44,7 +44,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
   const showToast = React.useCallback(
     (message: string, variant: ToastVariant = "info", title?: string) => {
       const id = generateId("toast");
-      setToasts((prev) => [...prev.slice(-3), { id, message, variant, title }]);
+      setToasts((prev) => [...prev.filter(t => t.variant !== variant || t.message !== message || t.title !== title).slice(-1), { id, message, variant, title }]);
       window.setTimeout(() => {
         dismissToast(id);
       }, 4200);

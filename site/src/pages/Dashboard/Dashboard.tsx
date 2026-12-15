@@ -1,6 +1,19 @@
+import {
+  FiAlertCircle,
+  FiArrowRight,
+  FiCalendar,
+  FiCheckCircle,
+  FiChevronRight,
+  FiList,
+  FiMonitor,
+  FiPlus,
+  FiTarget,
+  FiZap,
+} from "react-icons/fi";
+import "./dashboard.css";
 import React from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { format, isSameDay } from "date-fns";
+import { Link } from "react-router-dom";
+import { addDays, format, isSameDay, startOfWeek } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { Task, TaskPriority } from "../../types";
 import { useAuth } from "../../context/AuthContext";
@@ -24,11 +37,17 @@ const PRIORITY_WEIGHT: Record<TaskPriority, number> = {
 
 const DashboardPage: React.FC = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const { tasks, automations, devices, preferences, addTask, toggleTaskStatus } =
-    useData();
+
+  const {
+    tasks,
+    automations,
+    devices,
+    preferences,
+    addTask,
+    toggleTaskStatus,
+  } = useData();
   const { showToast } = useToast();
-  const [showNewModal, setShowNewModal] = React.useState(false);
+  const [newDueDate, setNewDueDate] = React.useState<string | null>(null);
 
   const today = new Date();
   const pendingTasks = tasks.filter(
@@ -36,16 +55,26 @@ const DashboardPage: React.FC = () => {
   );
   const completedTasks = tasks.filter((t) => t.status === "concluida");
   const overdueTasks = tasks.filter((t) => t.status === "atrasada");
-  const todayTasks = tasks.filter((t) => {
-    const d = parseLocalDate(t.dueDate);
-    return d ? isSameDay(d, today) : false;
-  });
+  const [selectedDay, setSelectedDay] = React.useState<Date | null>(null);
+  const day = selectedDay ?? today;
+  const week = startOfWeek(today, { weekStartsOn: 0 });
+  const tasksFor = (date: Date) =>
+    tasks.filter((t) => {
+      const d = parseLocalDate(t.dueDate);
+      return d && t.status !== "cancelada" && isSameDay(d, date);
+    });
 
+  const todayTasks = tasksFor(today);
+  const agenda = tasksFor(day).sort((a, b) =>
+    (a.dueTime || "99:99").localeCompare(b.dueTime || "99:99"),
+  );
   const activeAutomations = automations.filter((a) => a.enabled).length;
   const deviceCount = devices.length;
   const doneToday = todayTasks.filter((t) => t.status === "concluida").length;
   const dayProgress =
-    todayTasks.length > 0 ? Math.round((doneToday / todayTasks.length) * 100) : 0;
+    todayTasks.length > 0
+      ? Math.round((doneToday / todayTasks.length) * 100)
+      : 0;
 
   const focusTask = React.useMemo(() => {
     const open = [...todayTasks, ...overdueTasks, ...pendingTasks].filter(
@@ -60,403 +89,261 @@ const DashboardPage: React.FC = () => {
   const handleToggle = (task: Task) => {
     toggleTaskStatus(task.id);
     if (task.status !== "concluida") {
-      showToast(`"${task.title}" concluída. Um passo a menos hoje.`, "success");
+      showToast(`"${task.title}" concluída.`, "success");
     }
   };
 
   const handleQuickCreate = (taskData: Omit<Task, "id" | "createdAt">) => {
     addTask(taskData);
-    showToast("Anotado no seu caderno.", "success");
+    showToast("Tarefa criada.", "success");
   };
 
-  const statItems = [
+  const summaries = [
     {
       label: "Total de tarefas",
-      value: tasks.length,
-      hint: `${pendingTasks.length} em aberto`,
+      count: tasks.length,
+      icon: FiList,
       to: "/tasks",
     },
     {
-      label: "Concluídas",
-      value: completedTasks.length,
-      hint:
-        tasks.length > 0
-          ? `${Math.round((completedTasks.length / tasks.length) * 100)}% do total`
-          : "Sem registros",
-      to: "/tasks?status=concluida",
-    },
-    {
       label: "Para hoje",
-      value: todayTasks.length,
-      hint: `${doneToday} feita(s) hoje`,
+      count: todayTasks.length,
+      icon: FiCalendar,
       to: "/calendar",
     },
     {
+      label: "Concluídas",
+      count: completedTasks.length,
+      icon: FiCheckCircle,
+      to: "/tasks?status=concluida",
+    },
+    {
       label: "Atrasadas",
-      value: overdueTasks.length,
-      hint: overdueTasks.length === 0 ? "Tudo em dia" : "Merece atenção",
+      count: overdueTasks.length,
+      icon: FiAlertCircle,
       to: "/tasks?status=atrasada",
     },
   ];
 
-  return (
-    <section className="animate-fade-in-down" aria-labelledby="dash-greeting">
-      {/* Cabeçalho humano */}
-      <header
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "space-between",
-          alignItems: "flex-end",
-          gap: "16px",
-          marginBottom: "26px",
-        }}
-      >
+  const taskRow = (task: Task) => {
+    const done = task.status === "concluida";
+    return (
+      <li className="agenda-row" key={task.id}>
+        <button
+          type="button"
+          className="cv-check"
+          aria-pressed={done}
+          aria-label={(done ? "Reabrir " : "Concluir ") + task.title}
+          onClick={() => handleToggle(task)}
+        >
+          ✓
+        </button>
         <div>
-          <p
-            style={{
-              margin: "0 0 6px",
-              fontSize: "0.875rem",
-              color: "var(--cv-ink-muted)",
-            }}
-          >
-            {(() => {
-              const raw = format(today, "EEEE, dd 'de' MMMM", { locale: ptBR });
-              return raw.charAt(0).toUpperCase() + raw.slice(1);
-            })()}
-          </p>
-          <h1 id="dash-greeting" className="page-title">
-            {getTimeOfDayGreeting(today)}, {user?.name?.split(" ")[0] || "Usuário"}.
+          <strong>{task.title}</strong>
+          <small>
+            {[
+              task.category || "Geral",
+              task.status === "atrasada" &&
+                formatLocalDate(task.dueDate, preferences.dateFormat),
+              task.dueTime,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </small>
+        </div>
+        <PriorityChip priority={task.priority} />
+      </li>
+    );
+  };
+  const openNew = () => setNewDueDate(toInputDateString(today));
+  return (
+    <section
+      className="overview animate-fade-in-down"
+      aria-labelledby="dash-greeting"
+    >
+      <header>
+        <div>
+          <h1 className="page-title" id="dash-greeting">
+            {getTimeOfDayGreeting(today)},{" "}
+            {user?.name?.split(" ")[0] || "visitante"}!
           </h1>
-          <p className="page-subtitle mt-1">
-            <span className="cv-tabular">{activeAutomations}</span> automação(ões) ativa(s) ·{" "}
-            <span className="cv-tabular">{deviceCount}</span> aparelho(s) nesta conta
+          <p className="page-subtitle mt-2">
+            {format(today, "EEEE, d 'de' MMMM 'de' yyyy", { locale: ptBR })}
           </p>
         </div>
-
-        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-          <Link
-            to="/tasks"
-            className="th-btn th-btn-outline text-decoration-none"
-            style={{ padding: "0 16px" }}
-          >
-            Ver todas tarefas
-          </Link>
-          <button
-            type="button"
-            className="th-btn th-btn-accent"
-            style={{ padding: "0 18px" }}
-            onClick={() => setShowNewModal(true)}
-          >
-            <span aria-hidden="true">+</span> Nova tarefa
-          </button>
-        </div>
+        <button
+          type="button"
+          className="th-btn th-btn-primary"
+          onClick={openNew}
+        >
+          <FiPlus size={18} /> Nova tarefa
+        </button>
       </header>
-
-      {/* Grid assimétrico */}
-      <div className="cv-dash-grid">
-        <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-          {/* Cartão Foco do Dia */}
-          <article className="cv-focus-card" aria-labelledby="focus-heading">
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "12px",
-                marginBottom: "12px",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: "0.75rem",
-                  fontWeight: 700,
-                  letterSpacing: "0.07em",
-                  textTransform: "uppercase",
-                  color: "var(--cv-accent)",
-                }}
-              >
-                Foco do dia
-              </span>
-              {todayTasks.length > 0 && (
-                <span
-                  className="cv-tabular"
-                  style={{ fontSize: "0.8125rem", color: "var(--cv-ink-muted)", fontWeight: 600 }}
-                >
-                  {doneToday} de {todayTasks.length} feitas hoje ({dayProgress}%)
-                </span>
-              )}
-            </div>
-
+      <div className="summary-strip th-card">
+        {summaries.map(({ label, count, icon: Icon, to }) => (
+          <Link key={label} to={to}>
+            <Icon aria-hidden="true" />
+            <span>{label}</span>
+            <strong>{count}</strong>
+          </Link>
+        ))}
+      </div>
+      <div className="overview-grid">
+        <div>
+          <article className="focus-banner">
+            <span>
+              <FiTarget /> Foco do dia
+            </span>
             {focusTask ? (
-              <div style={{ display: "flex", alignItems: "flex-start", gap: "14px" }}>
-                <button
-                  type="button"
-                  className="cv-check"
-                  aria-pressed={false}
-                  aria-label={`Concluir ${focusTask.title}`}
-                  onClick={() => handleToggle(focusTask)}
-                >
-                  ✓
-                </button>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <h2
-                    id="focus-heading"
-                    className="cv-display"
-                    style={{ margin: "0 0 6px", fontSize: "1.35rem" }}
-                  >
-                    <span
-                      style={{
-                        backgroundImage:
-                          "linear-gradient(transparent 78%, var(--cv-accent-soft) 78%)",
-                        paddingBottom: "2px",
-                      }}
-                    >
-                      {focusTask.title}
-                    </span>
-                  </h2>
-                  {focusTask.description && (
-                    <p style={{ margin: "0 0 10px", color: "var(--cv-ink-muted)", fontSize: "0.9375rem" }}>
-                      {focusTask.description}
-                    </p>
-                  )}
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-                    <PriorityChip priority={focusTask.priority} />
-                    {focusTask.category && (
-                      <span className="cv-chip cv-chip-baixa">{focusTask.category}</span>
-                    )}
-                    {focusTask.dueTime && (
-                      <span className="cv-tabular small text-muted">
-                        até {focusTask.dueTime}
-                      </span>
-                    )}
-                  </div>
+              <>
+                <h2>{focusTask.title}</h2>
+                {focusTask.description && <p>{focusTask.description}</p>}
+                <div className="focus-actions">
+                  <button type="button" onClick={() => handleToggle(focusTask)}>
+                    <FiCheckCircle /> Concluir
+                  </button>
+                  <PriorityChip priority={focusTask.priority} />
+                  <small>
+                    {[focusTask.category, focusTask.dueTime]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
                 </div>
-              </div>
+              </>
             ) : (
-              <div>
-                <h2
-                  id="focus-heading"
-                  className="cv-display"
-                  style={{ margin: "0 0 6px", fontSize: "1.3rem" }}
-                >
-                  {tasks.length === 0
-                    ? "Seu caderno está em branco — do jeito bom."
-                    : "Tudo o que era prioritário já foi resolvido."}
-                </h2>
-                <p style={{ margin: "0 0 14px", color: "var(--cv-ink-muted)", fontSize: "0.9375rem" }}>
-                  {tasks.length === 0
-                    ? "Anote uma tarefa simples para dar o primeiro passo sem pressa."
-                    : "Aproveite o fôlego ou organize os próximos dias com calma."}
+              <>
+                <h2>{tasks.length ? "Tudo em dia!" : "Por onde começar?"}</h2>
+                <p>
+                  {tasks.length
+                    ? "Você está sem pendências. Aproveite para planejar a semana."
+                    : "Crie sua primeira tarefa e acompanhe aqui a sua prioridade."}
                 </p>
-                <button
-                  type="button"
-                  className="th-btn th-btn-outline"
-                  style={{ padding: "0 16px" }}
-                  onClick={() => setShowNewModal(true)}
-                >
-                  Anotar tarefa
+                <button type="button" onClick={openNew}>
+                  <FiPlus />{" "}
+                  {tasks.length ? "Adicionar tarefa" : "Criar primeira tarefa"}
                 </button>
-              </div>
+              </>
             )}
           </article>
-
-          {/* Tarefas de hoje */}
-          <article className="th-card p-4" aria-labelledby="today-heading">
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "14px",
-              }}
-            >
-              <h2 id="today-heading" className="cv-display" style={{ margin: 0, fontSize: "1.2rem" }}>
-                Tarefas de hoje
+          <article className="th-card agenda">
+            <header>
+              <h2>
+                {isSameDay(day, today)
+                  ? "Tarefas de hoje"
+                  : format(day, "d 'de' MMMM", { locale: ptBR })}
               </h2>
-              <span className="cv-chip cv-chip-primary cv-tabular">{todayTasks.length}</span>
-            </div>
-
-            {todayTasks.length === 0 ? (
-              <p className="text-muted mb-0" style={{ fontSize: "0.9375rem" }}>
-                Sem prazos marcados para hoje.{" "}
-                <Link to="/calendar" style={{ color: "var(--cv-primary)", fontWeight: 600 }}>
-                  Abrir calendário →
-                </Link>
-              </p>
-            ) : (
-              <ul
-                style={{
-                  listStyle: "none",
-                  padding: 0,
-                  margin: 0,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "8px",
-                }}
-              >
-                {todayTasks.slice(0, 6).map((task) => {
-                  const done = task.status === "concluida";
-                  return (
-                    <li key={task.id} className="cv-task-row" style={{ opacity: done ? 0.68 : 1 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0, flex: 1 }}>
-                        <button
-                          type="button"
-                          className="cv-check"
-                          aria-pressed={done}
-                          aria-label={done ? `Reabrir ${task.title}` : `Concluir ${task.title}`}
-                          onClick={() => handleToggle(task)}
-                        >
-                          ✓
-                        </button>
-                        <div style={{ minWidth: 0 }}>
-                          <div
-                            style={{
-                              fontWeight: 600,
-                              fontSize: "0.9375rem",
-                              textDecoration: done ? "line-through" : "none",
-                              whiteSpace: "nowrap",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                            }}
-                          >
-                            {task.title}
-                          </div>
-                          <div style={{ fontSize: "0.78rem", color: "var(--cv-ink-muted)" }}>
-                            {task.category || "Geral"}
-                            {task.dueTime ? ` · às ${task.dueTime}` : ""}
-                          </div>
-                        </div>
-                      </div>
-                      <PriorityChip priority={task.priority} />
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </article>
-
-          {/* Atrasadas com tom calmo */}
-          {overdueTasks.length > 0 && (
-            <article
-              className="th-card p-4"
-              style={{ borderColor: "var(--cv-danger-soft)" }}
-              aria-labelledby="overdue-heading"
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "12px",
-                }}
-              >
-                <h2
-                  id="overdue-heading"
-                  className="cv-display"
-                  style={{ margin: 0, fontSize: "1.15rem", color: "var(--cv-danger-ink)" }}
-                >
-                  Tarefas atrasadas ({overdueTasks.length})
-                </h2>
-                <Link
-                  to="/tasks?status=atrasada"
-                  style={{ fontSize: "0.82rem", color: "var(--cv-danger-ink)", fontWeight: 600 }}
-                >
-                  Revisar todas
-                </Link>
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                {overdueTasks.slice(0, 4).map((task) => (
-                  <div
-                    key={task.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: "12px",
-                      padding: "10px 12px",
-                      borderRadius: "var(--r-sm)",
-                      background: "var(--cv-danger-soft)",
-                    }}
+              <Link to="/tasks">
+                Ver todas <FiArrowRight />
+              </Link>
+            </header>
+            <div className="week-strip">
+              {Array.from({ length: 7 }, (_, i) => {
+                const date = addDays(week, i);
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setSelectedDay(date)}
+                    aria-pressed={isSameDay(day, date)}
+                    aria-current={isSameDay(today, date) ? "date" : undefined}
+                    aria-label={format(date, "EEEE, d 'de' MMMM", {
+                      locale: ptBR,
+                    })}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
-                      <button
-                        type="button"
-                        className="cv-check"
-                        aria-pressed={false}
-                        aria-label={`Concluir tarefa atrasada ${task.title}`}
-                        onClick={() => handleToggle(task)}
-                      >
-                        ✓
-                      </button>
-                      <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>{task.title}</span>
-                    </div>
-                    <span className="cv-tabular" style={{ fontSize: "0.75rem", color: "var(--cv-danger-ink)" }}>
-                      {formatLocalDate(task.dueDate, preferences.dateFormat)}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                    {format(date, "EEEE", { locale: ptBR }).slice(0, 3)}
+                    <strong>{date.getDate()}</strong>
+                  </button>
+                );
+              })}
+            </div>
+            {agenda.length ? (
+              <ul>{agenda.map(taskRow)}</ul>
+            ) : (
+              <p className="agenda-free">
+                Nenhuma tarefa para{" "}
+                {isSameDay(day, today) ? "hoje" : "este dia"}.
+              </p>
+            )}
+            <button
+              type="button"
+              className="add-line"
+              onClick={() => setNewDueDate(toInputDateString(day))}
+            >
+              <FiPlus /> Adicionar tarefa
+            </button>
+          </article>
+          {overdueTasks.length > 0 && (
+            <article className="th-card agenda">
+              <header>
+                <h2>Atrasadas ({overdueTasks.length})</h2>
+                <Link to="/tasks?status=atrasada">
+                  Revisar <FiArrowRight />
+                </Link>
+              </header>
+              <ul>{overdueTasks.slice(0, 4).map(taskRow)}</ul>
             </article>
           )}
         </div>
-
-        {/* Coluna lateral: Indicadores e Ecossistema */}
-        <aside style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-          <div className="cv-stats-grid">
-            {statItems.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                className="cv-stat-card"
-                onClick={() => navigate(item.to)}
-              >
-                <span className="cv-stat-label">{item.label}</span>
-                <span className="cv-display cv-tabular" style={{ fontSize: "1.8rem", fontWeight: 700 }}>
-                  {item.value}
-                </span>
-                <span style={{ fontSize: "0.78rem", color: "var(--cv-ink-muted)" }}>
-                  {item.hint}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <article className="th-card p-4">
-            <h2 className="cv-display" style={{ margin: "0 0 8px", fontSize: "1.12rem" }}>
-              Pulso do computador
-            </h2>
-            <p style={{ margin: "0 0 14px", fontSize: "0.875rem", color: "var(--cv-ink-muted)" }}>
-              {`${deviceCount} aparelho(s) registrados. As alterações sincronizam entre sessões da mesma conta; automações locais rodam no app Windows.`}
-            </p>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <Link
-                to="/automations"
-                className="th-btn th-btn-outline text-decoration-none"
-                style={{ minHeight: "40px", padding: "0 14px", fontSize: "0.85rem" }}
-              >
-                Automações ({activeAutomations})
-              </Link>
-              <Link
-                to="/devices"
-                className="th-btn th-btn-ghost text-decoration-none"
-                style={{ minHeight: "40px", padding: "0 12px", fontSize: "0.85rem" }}
-              >
-                Dispositivos
-              </Link>
+        <aside>
+          <article className="th-card day-progress">
+            <h2>Progresso de hoje</h2>
+            <div className="progress-dial">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="52" />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="52"
+                  pathLength="100"
+                  strokeDasharray={dayProgress + " 100"}
+                  strokeLinecap={dayProgress ? "round" : "butt"}
+                />
+              </svg>
+              <strong>{dayProgress}%</strong>
             </div>
+            <p>
+              {todayTasks.length
+                ? `${doneToday} de ${todayTasks.length} ${todayTasks.length === 1 ? "concluída" : "concluídas"}`
+                : "Sem tarefas para hoje"}
+            </p>
+            <Link to="/calendar">
+              Abrir calendário <FiArrowRight />
+            </Link>
+          </article>
+          <article className="th-card shortcuts">
+            <h2>Meu espaço</h2>
+            <Link to="/automations">
+              <FiZap />
+              <span>
+                Automações
+                <small>
+                  {activeAutomations}{" "}
+                  {activeAutomations === 1 ? "ativa" : "ativas"}
+                </small>
+              </span>
+              <FiChevronRight />
+            </Link>
+            <Link to="/devices">
+              <FiMonitor />
+              <span>
+                Dispositivos
+                <small>
+                  {deviceCount}{" "}
+                  {deviceCount === 1 ? "cadastrado" : "cadastrados"}
+                </small>
+              </span>
+              <FiChevronRight />
+            </Link>
           </article>
         </aside>
       </div>
-
       <TaskModal
-        show={showNewModal}
-        onHide={() => setShowNewModal(false)}
+        show={newDueDate !== null}
+        onHide={() => setNewDueDate(null)}
         onSave={handleQuickCreate}
-        defaultDueDate={toInputDateString(today)}
+        defaultDueDate={newDueDate ?? undefined}
       />
     </section>
   );
 };
-
 export default DashboardPage;

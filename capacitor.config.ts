@@ -4,15 +4,15 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * TaskHub — Configuração Capacitor (Android)
  *
  * Reutiliza o build do site (site/dist) empacotado em WebView nativo.
- * Visual alinhado ao tema "Caderno Vivo" (Papel & Linho).
+ * Visual alinhado ao tema "TaskHub".
  */
 const config: CapacitorConfig = {
   appId: "com.miguelaugustt.taskhub",
   appName: "TaskHub",
   webDir: "site/dist",
-  backgroundColor: "#faf7f2",
+  backgroundColor: "#F7F8FC",
   android: {
-    backgroundColor: "#faf7f2",
+    backgroundColor: "#F7F8FC",
     allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: false,
@@ -21,7 +21,7 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchShowDuration: 1100,
       launchAutoHide: true,
-      backgroundColor: "#faf7f2",
+      backgroundColor: "#F7F8FC",
       androidSplashResourceName: "splash",
       androidScaleType: "CENTER_CROP",
       showSpinner: false,
@@ -30,12 +30,12 @@ const config: CapacitorConfig = {
     },
     StatusBar: {
       style: "LIGHT",
-      backgroundColor: "#faf7f2",
+      backgroundColor: "#F7F8FC",
       overlaysWebView: false,
     },
     LocalNotifications: {
       smallIcon: "ic_stat_taskhub",
-      iconColor: "#235347",
+      iconColor: "#4355ED",
     },
   },
 };

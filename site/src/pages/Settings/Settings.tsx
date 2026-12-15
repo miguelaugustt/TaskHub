@@ -1,3 +1,4 @@
+import {FiSliders,FiSun,FiShield,FiRefreshCw,FiUser,FiMoon,FiCheckCircle} from "react-icons/fi";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -19,11 +20,11 @@ import {
 } from "../../services/nativeMobile";
 
 const SETTINGS_TABS = [
-  { id: "general" as const, name: "Geral" },
-  { id: "appearance" as const, name: "Aparência" },
-  { id: "security" as const, name: "Segurança" },
-  { id: "sync" as const, name: "Sincronização" },
-  { id: "account" as const, name: "Conta" },
+  { icon:FiSliders, id: "general" as const, name: "Geral" },
+  { icon:FiSun, id: "appearance" as const, name: "Aparência" },
+  { icon:FiShield, id: "security" as const, name: "Segurança" },
+  { icon:FiRefreshCw, id: "sync" as const, name: "Sincronização" },
+  { icon:FiUser, id: "account" as const, name: "Conta" },
 ];
 
 const SettingsPage: React.FC = () => {
@@ -71,7 +72,7 @@ const SettingsPage: React.FC = () => {
     e.preventDefault();
     try {
       updateProfile(profileName);
-      showToast("Nome atualizado no seu caderno.", "success");
+      showToast("Nome atualizado.", "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Erro ao salvar perfil.", "warning");
     }
@@ -146,23 +147,19 @@ const SettingsPage: React.FC = () => {
           Configurações
         </h1>
         <p className="page-subtitle mt-1">
-          Ajuste idioma, aparência, segurança e sincronização do seu jeito
+          Gerencie sua conta e personalize o TaskHub.
         </p>
       </header>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: "20px",
-          alignItems: "start",
-        }}
-      >
+      <div className="settings-grid">
+        <Select className="settings-mobile" aria-label="Seção das configurações" value={activeTab}
+          options={SETTINGS_TABS.map(t=>({value:t.id,label:t.name}))}
+          onChange={event=>setActiveTab(event.target.value as typeof activeTab)}/>
         {/* Navegação das abas */}
         <nav
           aria-label="Seções de configuração"
           className="th-card p-2"
-          style={{ maxWidth: "280px", display: "flex", flexDirection: "column", gap: "4px" }}
+
         >
           {SETTINGS_TABS.map((tab) => {
             const active = activeTab === tab.id;
@@ -170,27 +167,26 @@ const SettingsPage: React.FC = () => {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                aria-pressed={active} onClick={() => setActiveTab(tab.id)}
                 className={`cv-nav-link ${active ? "active" : ""}`}
                 style={{ border: "none", background: active ? undefined : "transparent", width: "100%", textAlign: "left", cursor: "pointer" }}
               >
-                {tab.name}
+                <tab.icon size={17}/> {tab.name}
               </button>
             );
           })}
         </nav>
 
         {/* Painel de conteúdo */}
-        <div className="th-card p-4" style={{ gridColumn: "span 2", maxWidth: "68ch" }}>
+        <div className="th-card p-4">
           {activeTab === "general" && (
             <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
               <h2 className="cv-display mb-0" style={{ fontSize: "1.3rem" }}>
-                Configurações Gerais
+                Preferências gerais
               </h2>
 
               <div>
-                <label className="d-block fw-semibold small mb-1">Idioma</label>
-                <Select
+                <Select label="Idioma"
                   options={[
                     { value: "pt-BR", label: "Português (Brasil)" },
                     { value: "en-US", label: "English (US)" },
@@ -208,8 +204,7 @@ const SettingsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="d-block fw-semibold small mb-1">Fuso horário</label>
-                <Select
+                <Select label="Fuso horário"
                   options={[
                     { value: "America/Sao_Paulo", label: "America/Sao_Paulo (GMT-3)" },
                     { value: "UTC", label: "UTC" },
@@ -225,8 +220,7 @@ const SettingsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="d-block fw-semibold small mb-1">Formato de data</label>
-                <Select
+                <Select label="Formato de data"
                   options={[
                     { value: "dd/MM/yyyy", label: "dd/MM/yyyy" },
                     { value: "MM/dd/yyyy", label: "MM/dd/yyyy" },
@@ -244,8 +238,7 @@ const SettingsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="d-block fw-semibold small mb-1">Formato de hora</label>
-                <Select
+                <Select label="Formato de hora"
                   options={[
                     { value: "24h", label: "24 horas" },
                     { value: "12h", label: "12 horas (AM/PM)" },
@@ -261,8 +254,7 @@ const SettingsPage: React.FC = () => {
                 />
               </div>
 
-              <label className="d-flex align-items-center gap-2 cursor-pointer mb-0 small">
-                <Switch
+              <Switch label="Exibir notificações de tarefas e automações"
                   checked={preferences.notifications}
                   onChange={async (e) => {
                     const enabled = e.target.checked;
@@ -278,8 +270,6 @@ const SettingsPage: React.FC = () => {
                     }
                   }}
                 />
-                Exibir notificações de tarefas e automações
-              </label>
               {isAndroidNative() && (
                 <div className="d-flex flex-column align-items-start gap-2">
                   <p className="text-muted small mb-0">
@@ -304,55 +294,16 @@ const SettingsPage: React.FC = () => {
                 Aparência
               </h2>
               <p className="text-muted small mb-0">
-                Escolha o ambiente que deixa sua leitura mais descansada. A troca é salva automaticamente.
+                Escolha um tema para este aparelho. Sua preferência é salva automaticamente.
               </p>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "14px" }}>
-                <button
-                  type="button"
-                  onClick={() => setTheme("light")}
-                  className="th-card p-3"
-                  style={{
-                    textAlign: "left",
-                    cursor: "pointer",
-                    background: "#F1F4EF",
-                    color: "#142629",
-                    borderColor: !isDark ? "var(--cv-primary)" : "#D7E0DC",
-                    borderWidth: !isDark ? "2px" : "1px",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px" }}>
-                    <span className="fw-bold">☀️ Claro · Papel & Linho</span>
-                    {!isDark && <span className="cv-chip cv-chip-primary">Ativo</span>}
-                  </div>
-                  <div style={{ height: "42px", borderRadius: "10px", background: "#FBFCF9", border: "1px solid #D7E0DC", padding: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#1C5050" }} />
-                    <span style={{ width: "60%", height: "8px", borderRadius: "99px", background: "#E8EDE7" }} />
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setTheme("dark")}
-                  className="th-card p-3"
-                  style={{
-                    textAlign: "left",
-                    cursor: "pointer",
-                    background: "#101B1E",
-                    color: "#EDF3EC",
-                    borderColor: isDark ? "var(--cv-primary)" : "#2B4142",
-                    borderWidth: isDark ? "2px" : "1px",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px" }}>
-                    <span className="fw-bold">🌙 Escuro · Carvão</span>
-                    {isDark && <span className="cv-chip cv-chip-primary">Ativo</span>}
-                  </div>
-                  <div style={{ height: "42px", borderRadius: "10px", background: "#172528", border: "1px solid #2B4142", padding: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#A7D4CB" }} />
-                    <span style={{ width: "60%", height: "8px", borderRadius: "99px", background: "#1E3032" }} />
-                  </div>
-                </button>
+              <div className="theme-previews">
+                {(["light","dark"] as const).map(mode=>{
+                  const selected = isDark === (mode === "dark");
+                  return <button key={mode} type="button" aria-pressed={selected} onClick={()=>setTheme(mode)}>
+                    <span className="theme-sample" data-theme={mode}><span/><span/><span/></span>
+                    <span>{mode==="light"? <><FiSun/> Claro</>:<><FiMoon/> Escuro</>}{selected && <FiCheckCircle className="ms-auto"/>}</span>
+                  </button>
+                })}
               </div>
             </div>
           )}
@@ -365,8 +316,7 @@ const SettingsPage: React.FC = () => {
 
               <form onSubmit={handlePasswordSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                 <div>
-                  <label className="d-block fw-semibold small mb-1">Senha atual</label>
-                  <Input
+                  <Input label="Senha atual"
                     type={showPasswords ? "text" : "password"}
                     placeholder="Digite sua senha atual"
                     value={currentPassword}
@@ -376,8 +326,7 @@ const SettingsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="d-block fw-semibold small mb-1">Nova senha</label>
-                  <Input
+                  <Input label="Nova senha"
                     type={showPasswords ? "text" : "password"}
                     placeholder="Mínimo 8 caracteres, letras e números"
                     value={newPassword}
@@ -434,13 +383,10 @@ const SettingsPage: React.FC = () => {
                   : "Esta sessão está em modo local. Para sincronizar aparelhos, entre com uma conta conectada ao Supabase em cada um."}
               </div>
 
-              <label className="d-flex align-items-center gap-2 cursor-pointer small">
-                <Switch
+              <Switch label="Receber alterações dos outros aparelhos conectados à mesma conta"
                   checked={preferences.autoSync}
                   onChange={(e) => updatePreferences({ autoSync: e.target.checked })}
                 />
-                Receber alterações dos outros aparelhos conectados à mesma conta
-              </label>
 
               <p className="small text-muted mb-0">
                 Se o Realtime do Supabase estiver indisponível, o app busca alterações novas a cada minuto.
@@ -476,8 +422,7 @@ const SettingsPage: React.FC = () => {
 
               <form onSubmit={handleSaveProfile} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                 <div>
-                  <label className="d-block fw-semibold small mb-1">Nome completo</label>
-                  <Input
+                  <Input label="Nome completo"
                     value={profileName}
                     onChange={(e) => setProfileName(e.target.value)}
                     maxLength={80}
@@ -486,8 +431,7 @@ const SettingsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="d-block fw-semibold small mb-1">E-mail</label>
-                  <Input type="email" value={user?.email || ""} disabled fullWidth />
+                  <Input label="E-mail" type="email" value={user?.email || ""} disabled fullWidth />
                 </div>
                 <div className="small text-muted">
                   Membro desde {formatLocalDate(user?.createdAt, preferences.dateFormat)}

@@ -94,9 +94,10 @@ function AppContent() {
     <div className={`cv-shell ${showShellNav ? "has-nav" : ""}`}>
       <NativeBridge />
       <AuthSync />
+      {showShellNav && <a className="visually-hidden-focusable skip" href="#conteudo">Ir para o conteúdo</a>}
       <Navbar />
       <div className="cv-shell-body">
-        <main className={isAuthScreen ? "" : "cv-main"}>
+        <main id="conteudo" tabIndex={-1} className={isAuthScreen ? "" : "cv-main"}>
           <Suspense fallback={<RouteFallback />}>
             <Routes>
             <Route
@@ -188,13 +189,6 @@ function AppContent() {
           </Suspense>
         </main>
 
-        {!isAuthScreen && (
-          <footer className="cv-footer mt-auto">
-            <small>
-              &copy; {new Date().getFullYear()} TaskHub · Produtividade calorosa e automações locais
-            </small>
-          </footer>
-        )}
       </div>
     </div>
   );
