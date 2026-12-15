@@ -823,3 +823,45 @@ input[type="checkbox"] {
   outline: 2px solid white;
   outline-offset: 3px;
 }
+
+.sync-stats {
+  display: grid;
+  gap: 7px;
+  font-size: 0.88rem;
+  color: var(--cv-ink-muted);
+  background: var(--cv-surface-soft);
+  padding: 18px;
+  border-radius: 12px;
+}
+.sync-stats strong {
+  color: var(--cv-ink);
+}
+.sync-stats hr {
+  margin: 7px 0;
+}
+.sync-warning {
+  font-size: 0.8rem;
+  text-decoration: none;
+  color: var(--cv-warning-ink);
+  background: var(--cv-warning-soft);
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.cv-mobile-topbar [data-pending="true"] {
+  background: var(--cv-warning-soft);
+  color: var(--cv-warning-ink);
+}
+.task-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 20px;
+  font-size: 0.88rem;
+}
+.task-pages button {
+  padding-inline: 12px;
+}
+#tasks-title {
+  scroll-margin-top: 85px;
+}

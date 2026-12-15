@@ -114,16 +114,34 @@ O teste abre o app em um perfil temporário e verifica:
 3. Em **Project Settings → API**, copie:
    - Project URL
    - anon / publishable key
-4. Crie `windows/.env`:
+4. Configure `site/.env`:
 
 ```env
 VITE_SUPABASE_URL="https://SEU-PROJETO.supabase.co"
 VITE_SUPABASE_ANON_KEY="SUA_CHAVE_ANON_PUBLISHABLE"
 ```
 
-> As variáveis `VITE_*` são embutidas no build. Para o app Windows, rode `npm run windows:build` novamente após mudar o `.env`.
+> As variáveis `VITE_*` são empacotadas nos aplicativos. Use somente a URL e a chave pública. Recompile os clientes depois de mudar o arquivo.
 
 5. Em **Authentication → URL Configuration**, configure as URLs
+
+6. Aplique [a migração incremental](supabase/migrations/20261215_incremental_sync.sql) pelo SQL Editor após o esquema inicial. Em bancos que já usam a versão 1.1, aplique somente essa migração. Ela mantém os dados existentes. Reinicie os clientes depois da aplicação.
+
+### Sincronização e armazenamento offline
+
+- Confira **Configurações → Sincronização**. O modo incremental lê as alterações por conta e usa eventos do Realtime para iniciar a busca. Sem a migração, o modo compatível lê as coleções completas em páginas. Uma falha de permissão é exibida como erro de sincronização.
+- A primeira leitura busca as coleções em páginas de até 100 linhas, mantendo as tarefas disponíveis para pesquisa, agenda e lembretes. A lista exibe 30 tarefas por página. O histórico visível contém os 15 registros mais recentes.
+- Na nuvem, o IndexedDB guarda uma réplica e uma fila por usuário no aparelho. O app exige uma sessão válida. As ações na fila são enviadas na próxima conexão com o aplicativo aberto. Fechar o app interrompe as tentativas. Limpar o armazenamento ou desinstalar o app pode apagar alterações ainda pendentes.
+- A fila preserva a ordem local. Só os campos editados são enviados em uma atualização. No mesmo campo vale a última gravação recebida pelo banco. Uma edição comum não restaura um registro excluído. Uma falha mantém o lote pendente para reenvio.
+- A tabela `taskhub_changes` mantém entre 256 e 319 marcações nas contas com histórico longo. Uma lacuna leva a nova leitura paginada. O cliente verifica o histórico ao reconectar e quando volta ao primeiro plano após 30 segundos. Com o app visível, há uma conferência a cada 15 minutos no modo incremental ou a cada dois minutos sem Realtime.
+- O modo sem Supabase continua usando o armazenamento local do navegador. Ele não envia cadastros locais para a nuvem.
+
+### Diagnóstico
+
+Execute [usage.sql](supabase/usage.sql) no SQL Editor para medir espaço e revisar políticas e publicação. O contador do aplicativo mede bytes do JSON recebido nas consultas de dados da sessão. Para cotas e tráfego real use o painel de uso da organização no Supabase.
+
+Rode `npm --prefix site test` para testar o PostgreSQL local, o cache, a fila e as respostas simuladas da API. A suíte não usa credenciais reais. Depois de migrar, confira a sincronização de uma tarefa de teste em dois aparelhos da mesma conta e confira que outra conta não a recebe.
+
 
 ---
 

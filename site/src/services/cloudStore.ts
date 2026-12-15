@@ -1,11 +1,4 @@
-/**
- * Sincronização de dados com o Supabase.
- *
- * As operações são tolerantes a falhas: erros são registrados no console e o
- * app continua funcionando com o cache local. As gravações são enfileiradas
- * para preservar a ordem das alterações.
- */
-
+/** Mapeamento e transporte de alterações por conta. */
 import type {
   Automation,
   AutomationPermission,
@@ -14,7 +7,7 @@ import type {
   Task,
   UserPreferences,
 } from "../types";
-import { supabase } from "./supabase";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface CloudSnapshot {
   tasks: Task[];
@@ -144,10 +137,7 @@ function mapPreferences(row: Row): UserPreferences {
   };
 }
 
-function preferencesToRow(
-  userId: string,
-  preferences: UserPreferences,
-): Row {
+function preferencesToRow(userId: string, preferences: UserPreferences): Row {
   return {
     user_id: userId,
     language: preferences.language,
@@ -181,241 +171,352 @@ function syncLogToRow(userId: string, entry: SyncLogEntry): Row {
   };
 }
 
-export async function loadUserData(
-  userId: string,
-): Promise<CloudSnapshot | null> {
-  const db = supabase;
-  if (!db) return null;
+const tables = [
+  "tasks",
+  "automations",
+  "devices",
+  "sync_logs",
+  "user_preferences",
+] as const;
+type Table = (typeof tables)[number];
+type Entity = Task | Automation | Device | SyncLogEntry | UserPreferences;
+export interface Change {
+  table: Table;
+  id: string;
+  kind: "create" | "patch" | "delete";
+  fields: Row;
+}
 
-  const [tasks, automations, devices, preferences, syncLogs] =
-    await Promise.all([
-      db
-        .from("tasks")
-        .select("*")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false }),
-      db
-        .from("automations")
-        .select("*")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false }),
-      db
-        .from("devices")
-        .select("*")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: true }),
-      db
-        .from("user_preferences")
-        .select("*")
-        .eq("user_id", userId)
-        .maybeSingle(),
-      db
-        .from("sync_logs")
-        .select("*")
-        .eq("user_id", userId)
-        .order("timestamp", { ascending: false })
-        .limit(15),
-    ]);
+function rows(snapshot: CloudSnapshot, table: Table): Entity[] {
+  if (table === "user_preferences")
+    return snapshot.preferences ? [snapshot.preferences] : [];
+  return table === "sync_logs" ? snapshot.syncHistory : snapshot[table];
+}
 
-  const firstError = [
-    tasks.error,
-    automations.error,
-    devices.error,
-    preferences.error,
-    syncLogs.error,
-  ].find(Boolean);
+function serialize(table: Table, user: string, item: Entity): Row {
+  switch (table) {
+    case "tasks":
+      return taskToRow(user, item as Task);
+    case "automations":
+      return automationToRow(user, item as Automation);
+    case "devices":
+      return deviceToRow(user, item as Device);
+    case "sync_logs":
+      return syncLogToRow(user, item as SyncLogEntry);
+    case "user_preferences":
+      return preferencesToRow(user, item as UserPreferences);
+  }
+}
 
-  if (firstError) {
-    console.error(
-      "Não foi possível carregar dados do Supabase:",
-      firstError.message,
+function replaceRows(
+  snapshot: CloudSnapshot,
+  table: Table,
+  items: Row[],
+): CloudSnapshot {
+  switch (table) {
+    case "tasks":
+      return {
+        ...snapshot,
+        tasks: items
+          .map(mapTask)
+          .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+      };
+    case "automations":
+      return { ...snapshot, automations: items.map(mapAutomation) };
+    case "devices":
+      return { ...snapshot, devices: items.map(mapDevice) };
+    case "sync_logs":
+      return {
+        ...snapshot,
+        syncHistory: items
+          .map(mapSyncLog)
+          .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+          .slice(0, 15),
+      };
+    case "user_preferences":
+      return {
+        ...snapshot,
+        preferences: items.length ? mapPreferences(items[0]) : null,
+      };
+  }
+}
+
+export function diff(
+  user: string,
+  before: CloudSnapshot,
+  after: CloudSnapshot,
+): Change[] {
+  const result: Change[] = [];
+  for (const table of tables) {
+    const idOf = (item: Entity) => ("id" in item ? item.id : user);
+    if (
+      table !== "user_preferences" &&
+      rows(before, table) === rows(after, table)
+    )
+      continue;
+    const old = new Map(rows(before, table).map((item) => [idOf(item), item]));
+    for (const item of rows(after, table)) {
+      const id = idOf(item);
+      const previous = old.get(id);
+      old.delete(id);
+      if (item === previous) continue;
+      const fields = serialize(table, user, item);
+      if (previous) {
+        const prior = serialize(table, user, previous);
+        for (const key of Object.keys(fields)) {
+          if (JSON.stringify(fields[key]) === JSON.stringify(prior[key]))
+            delete fields[key];
+        }
+      }
+      if (Object.keys(fields).length)
+        result.push({ table, id, kind: previous ? "patch" : "create", fields });
+    }
+    for (const id of old.keys())
+      result.push({ table, id, kind: "delete", fields: {} });
+  }
+  return result;
+}
+
+export function overlay(
+  user: string,
+  base: CloudSnapshot,
+  changes: Change[],
+): CloudSnapshot {
+  let snapshot = base;
+  for (const table of tables) {
+    const relevant = changes.filter((change) => change.table === table);
+    if (!relevant.length) continue;
+    const items = new Map(
+      rows(base, table).map((item) => [
+        "id" in item ? item.id : user,
+        serialize(table, user, item),
+      ]),
     );
-    return null;
+    for (const { kind, id, fields } of relevant) {
+      if (kind === "delete") items.delete(id);
+      else if (
+        kind === "create" ||
+        items.has(id) ||
+        table === "user_preferences"
+      ) {
+        items.set(id, { ...items.get(id), ...fields });
+      }
+    }
+    snapshot = replaceRows(snapshot, table, [...items.values()]);
+  }
+  return snapshot;
+}
+
+export type SyncMode = "checking" | "incremental" | "legacy";
+export interface Replica {
+  snapshot: CloudSnapshot;
+  cursor: number | null;
+  lastSuccess?: string;
+}
+interface Revision {
+  revision: number;
+  collection: Table;
+  record_id: string;
+}
+const PAGE = 100;
+const missingFeed = (code: string) => code === "PGRST205" || code === "42P01";
+
+export class CloudTransport {
+  mode: SyncMode = "checking";
+  requests = 0;
+  received = 0;
+  constructor(
+    private db: SupabaseClient,
+    private user: string,
+    private signal: AbortSignal,
+  ) {}
+
+  private requestSignal() {
+    return typeof AbortSignal.any === "function" &&
+      typeof AbortSignal.timeout === "function"
+      ? AbortSignal.any([this.signal, AbortSignal.timeout(30000)])
+      : this.signal;
   }
 
-  return {
-    tasks: (tasks.data ?? []).map((row) => mapTask(row as Row)),
-    automations: (automations.data ?? []).map((row) =>
-      mapAutomation(row as Row),
-    ),
-    devices: (devices.data ?? []).map((row) => mapDevice(row as Row)),
-    preferences: preferences.data
-      ? mapPreferences(preferences.data as Row)
-      : null,
-    syncHistory: (syncLogs.data ?? []).map((row) => mapSyncLog(row as Row)),
-  };
-}
+  private async read<T>(
+    query: PromiseLike<{
+      data: T | null;
+      error: { code: string; message: string } | null;
+    }>,
+  ): Promise<T> {
+    this.signal.throwIfAborted();
+    this.requests++;
+    const result = await query;
+    if (result.error) throw result.error;
+    if (result.data === null) throw new Error("Resposta vazia");
+    this.received += new TextEncoder().encode(
+      JSON.stringify(result.data),
+    ).length;
+    return result.data;
+  }
 
-let saveChain: Promise<void> = Promise.resolve();
-
-/**
- * Persiste apenas as linhas alteradas. Um snapshot completo por dispositivo
- * podia apagar alterações recentes feitas em outro dispositivo.
- */
-export function queueUserDataSave(
-  userId: string,
-  nextData: CloudSnapshot,
-  previousData: CloudSnapshot,
-): Promise<void> {
-  if (!supabase) return Promise.resolve();
-  const nextSnapshot = JSON.parse(JSON.stringify(nextData)) as CloudSnapshot;
-  const previousSnapshot = JSON.parse(
-    JSON.stringify(previousData),
-  ) as CloudSnapshot;
-  saveChain = saveChain
-    .catch(() => undefined)
-    .then(() => saveUserData(userId, previousSnapshot, nextSnapshot))
-    .catch((error: unknown) => {
-      console.error("Não foi possível salvar dados no Supabase:", error);
-    });
-  return saveChain;
-}
-
-export function flushPendingCloudSaves(): Promise<void> {
-  return saveChain;
-}
-
-export function subscribeUserDataChanges(
-  userId: string,
-  onChange: () => void,
-): () => void {
-  const db = supabase;
-  if (!db) return () => undefined;
-
-  const channel = db
-    .channel(`taskhub-sync:${userId}`)
-    // user_preferences is written last for each local save, so it acts as a
-    // commit signal after the related collection rows have been persisted.
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "user_preferences",
-        filter: `user_id=eq.${userId}`,
-      },
-      onChange,
-    )
-    .subscribe((status) => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-        console.warn("Canal de sincronização TaskHub indisponível:", status);
+  async send(changes: Change[]) {
+    if (changes.length && this.mode === "checking") {
+      try {
+        await this.revisions(null);
+        this.mode = "incremental";
+      } catch (error) {
+        if (!missingFeed((error as { code: string }).code)) throw error;
+        this.mode = "legacy";
       }
-    });
-
-  return () => {
-    void db.removeChannel(channel);
-  };
-}
-
-async function saveUserData(
-  userId: string,
-  previous: CloudSnapshot,
-  next: CloudSnapshot,
-): Promise<void> {
-  await Promise.all([
-    syncChangedCollection(
-      "tasks",
-      userId,
-      previous.tasks,
-      next.tasks,
-      (task) => taskToRow(userId, task),
-    ),
-    syncChangedCollection(
-      "automations",
-      userId,
-      previous.automations,
-      next.automations,
-      (automation) => automationToRow(userId, automation),
-    ),
-    syncChangedCollection(
-      "devices",
-      userId,
-      previous.devices,
-      next.devices,
-      (device) => deviceToRow(userId, device),
-    ),
-    syncChangedCollection(
-      "sync_logs",
-      userId,
-      previous.syncHistory,
-      next.syncHistory,
-      (entry) => syncLogToRow(userId, entry),
-    ),
-  ]);
-  // This final write triggers the other logged-in clients to pull a consistent
-  // snapshot after all changed records from this save have finished.
-  await savePreferences(userId, next.preferences);
-}
-
-async function syncChangedCollection<T extends { id: string }>(
-  table: string,
-  userId: string,
-  previous: T[],
-  next: T[],
-  serialize: (item: T) => Row,
-): Promise<void> {
-  const db = supabase;
-  if (!db) return;
-
-  const previousById = new Map(previous.map((item) => [item.id, item]));
-  const nextById = new Map(next.map((item) => [item.id, item]));
-  const changedRows = next
-    .filter((item) => {
-      const oldItem = previousById.get(item.id);
-      return !oldItem || JSON.stringify(oldItem) !== JSON.stringify(item);
-    })
-    .map(serialize);
-
-  if (changedRows.length > 0) {
-    const { error } = await db
-      .from(table)
-      .upsert(changedRows, { onConflict: "id" });
-    if (error) {
-      throw new Error(`[${table}] ${error.message}`);
+    }
+    for (const { table, id, kind, fields } of changes) {
+      this.signal.throwIfAborted();
+      const db = this.db.from(table);
+      const query =
+        table === "user_preferences"
+          ? db.upsert(
+              { ...fields, user_id: this.user },
+              { onConflict: "user_id" },
+            )
+          : kind === "create"
+            ? db.upsert(
+                { ...fields, id, user_id: this.user },
+                { onConflict: "id", ignoreDuplicates: true },
+              )
+            : (kind === "delete" ? db.delete() : db.update(fields))
+                .eq("user_id", this.user)
+                .eq("id", id);
+      this.requests++;
+      const { error } = await query.abortSignal(this.requestSignal());
+      if (error) throw error;
+    }
+    // Clientes 1.1 observam a linha de preferências.
+    if (
+      this.mode === "legacy" &&
+      changes.length &&
+      !changes.some((c) => c.table === "user_preferences")
+    ) {
+      this.requests++;
+      const { error } = await this.db
+        .from("user_preferences")
+        .upsert(
+          { user_id: this.user, last_sync_at: new Date().toISOString() },
+          { onConflict: "user_id" },
+        )
+        .abortSignal(this.requestSignal());
+      if (error) throw error;
     }
   }
 
-  const removedIds = previous
-    .filter((item) => !nextById.has(item.id))
-    .map((item) => item.id);
-  if (removedIds.length === 0) return;
-
-  const { error: deleteError } = await db
-    .from(table)
-    .delete()
-    .eq("user_id", userId)
-    .in("id", removedIds);
-  if (deleteError) {
-    throw new Error(`[${table}] ${deleteError.message}`);
+  private async page(table: Table, ids?: string[]) {
+    const result: Row[] = [];
+    for (;;) {
+      let query = this.db.from(table).select("*").eq("user_id", this.user);
+      if (table === "sync_logs")
+        query = query
+          .order("timestamp", { ascending: false })
+          .order("id")
+          .limit(15);
+      else if (table !== "user_preferences") {
+        query = query.order("id").limit(PAGE);
+        if (ids) query = query.in("id", ids);
+        if (result.length) query = query.gt("id", result[result.length - 1].id);
+      }
+      const batch = await this.read(query.abortSignal(this.requestSignal()));
+      result.push(...batch);
+      if (batch.length < PAGE || ids) return result;
+    }
   }
-}
 
-async function savePreferences(
-  userId: string,
-  preferences: UserPreferences | null,
-): Promise<void> {
-  const db = supabase;
-  if (!db) return;
-
-  const { error } = await db
-    .from("user_preferences")
-    .upsert(preferencesToRow(userId, preferences ?? defaultPreferences()), {
-      onConflict: "user_id",
+  private async full(cursor: number | null): Promise<Replica> {
+    const batches = await Promise.all(tables.map((t) => this.page(t)));
+    let snapshot: CloudSnapshot = {
+      tasks: [],
+      automations: [],
+      devices: [],
+      preferences: null,
+      syncHistory: [],
+    };
+    tables.forEach((table, i) => {
+      snapshot = replaceRows(snapshot, table, batches[i]);
     });
-  if (error) {
-    throw new Error(`[user_preferences] ${error.message}`);
+    return { snapshot, cursor };
   }
-}
 
-function defaultPreferences(): UserPreferences {
-  return {
-    language: "pt-BR",
-    timezone: "America/Sao_Paulo",
-    dateFormat: "dd/MM/yyyy",
-    timeFormat: "24h",
-    notifications: true,
-    autoSync: true,
-    syncIntervalMinutes: 1,
-    twoFactorEnabled: false,
-  };
+  private async revisions(cursor: number | null): Promise<Revision[]> {
+    let query = this.db
+      .from("taskhub_changes")
+      .select("revision,collection,record_id")
+      .eq("user_id", this.user);
+    query =
+      cursor === null
+        ? query.order("revision", { ascending: false }).limit(1)
+        : query.gt("revision", cursor).order("revision").limit(PAGE);
+    return (await this.read(
+      query.abortSignal(this.requestSignal()),
+    )) as Revision[];
+  }
+
+  async pull(base: Replica): Promise<Replica> {
+    if (this.mode === "legacy") return this.full(null);
+    let { cursor, snapshot } = base;
+    for (;;) {
+      let events: Revision[];
+      try {
+        events = await this.revisions(cursor);
+        this.mode = "incremental";
+      } catch (error) {
+        if (!missingFeed((error as { code: string }).code)) throw error;
+        this.mode = "legacy";
+        return this.full(null);
+      }
+      if (
+        cursor === null ||
+        (events.length && events[0].revision !== cursor + 1)
+      ) {
+        // Marca anterior à leitura para capturar escritas durante a paginação.
+        const head = cursor === null ? events : await this.revisions(null);
+        ({ cursor, snapshot } = await this.full(head[0]?.revision ?? 0));
+        continue;
+      }
+      if (!events.length) return { cursor, snapshot };
+      for (const table of tables) {
+        const ids = [
+          ...new Set(
+            events
+              .filter((ev) => ev.collection === table)
+              .map((ev) => ev.record_id),
+          ),
+        ];
+        if (!ids.length) continue;
+        const changed = await this.page(table, ids);
+        if (table === "user_preferences" || table === "sync_logs") {
+          snapshot = replaceRows(snapshot, table, changed);
+        } else {
+          const untouched = rows(snapshot, table)
+            .filter((item) => "id" in item && !ids.includes(item.id))
+            .map((item) => serialize(table, this.user, item));
+          snapshot = replaceRows(snapshot, table, [...untouched, ...changed]);
+        }
+      }
+      cursor = events[events.length - 1].revision;
+      if (events.length < PAGE) return { cursor, snapshot };
+    }
+  }
+
+  subscribe(onChange: () => void, onConnection: (connected: boolean) => void) {
+    const incremental = this.mode === "incremental";
+    const channel = this.db
+      .channel("taskhub-sync:" + this.user)
+      .on(
+        "postgres_changes",
+        {
+          event: incremental ? ("INSERT" as const) : ("*" as const),
+          schema: "public",
+          table: incremental ? "taskhub_changes" : "user_preferences",
+          filter: "user_id=eq." + this.user,
+        },
+        onChange,
+      )
+      .subscribe((status) => onConnection(status === "SUBSCRIBED"));
+    return () => {
+      void this.db.removeChannel(channel);
+    };
+  }
 }

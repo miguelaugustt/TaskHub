@@ -1,11 +1,11 @@
 import {FiSliders,FiSun,FiShield,FiRefreshCw,FiUser,FiMoon,FiCheckCircle} from "react-icons/fi";
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useData } from "../../context/DataContext";
 import { useTheme } from "../../context/ThemeContext";
 import { useToast } from "../../context/ToastContext";
-import { formatLocalDate, formatRelativeTime } from "../../utils/date";
+import { formatLocalDate } from "../../utils/date";
 import type { UserPreferences } from "../../types";
 import { Button } from "../../components/Native/Button";
 import { Input } from "../../components/Native/Input";
@@ -30,13 +30,15 @@ const SETTINGS_TABS = [
 const SettingsPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, isCloudMode, updateProfile, changePassword, deleteAccount } = useAuth();
-  const { preferences, syncHistory, updatePreferences, triggerSync, exportUserData } = useData();
+  const { syncStatus, preferences, syncHistory, updatePreferences, triggerSync, exportUserData } = useData();
   const { isDark, setTheme } = useTheme();
   const { showToast } = useToast();
 
+  const [params]=useSearchParams();
   const [activeTab, setActiveTab] = React.useState<
     "general" | "appearance" | "security" | "sync" | "account"
-  >("general");
+  >(params.get("section")==="sync"?"sync":"general");
+  React.useEffect(()=>{if(params.get("section")==="sync")setActiveTab("sync")},[params]);
 
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
@@ -388,19 +390,20 @@ const SettingsPage: React.FC = () => {
                   onChange={(e) => updatePreferences({ autoSync: e.target.checked })}
                 />
 
-              <p className="small text-muted mb-0">
-                Se o Realtime do Supabase estiver indisponível, o app busca alterações novas a cada minuto.
-              </p>
-
-              <div className="small text-muted">
-                Última sincronização:{" "}
-                <strong style={{ color: "var(--cv-ink)" }}>
-                  {formatRelativeTime(preferences.lastSyncAt)}
-                </strong>
-              </div>
+              {isCloudMode && <div className="sync-stats" aria-live="polite">
+                <strong>{({idle:"Conectado",syncing:"Sincronizando…",offline:"Sem internet",retry:"Nova tentativa agendada",storage:"Falha ao gravar neste aparelho"})[syncStatus.state]}</strong>
+                <span>{syncStatus.pending} {syncStatus.pending===1?"alteração pendente":"alterações pendentes"}</span>
+                <span>{syncStatus.mode==="incremental"?"Sincronização incremental":syncStatus.mode==="legacy"?"Modo compatível":"Verificando conexão"} · {syncStatus.realtime?"Tempo real ativo":preferences.autoSync?"Tempo real indisponível":"Recebimento automático pausado"}</span>
+                <span>Última sincronização bem-sucedida · {syncStatus.lastSuccess ? new Date(syncStatus.lastSuccess).toLocaleString("pt-BR") : "Ainda sem confirmação"}</span>
+                <hr/>
+                <strong>Uso nesta sessão</strong>
+                <span>{syncStatus.requests} requisições · {syncStatus.failures} falhas</span>
+                <span>{(syncStatus.received/1024).toLocaleString("pt-BR",{maximumFractionDigits:1})} KB de dados recebidos (estimativa)</span>
+                <small>Considera as respostas de dados deste aparelho. O tráfego faturado e o espaço do banco são medidos pelo Supabase.</small>
+              </div>}
 
               <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                <Button variant="primary" size="md" onClick={handleSyncNow}>
+                <Button variant="primary" size="md" onClick={handleSyncNow} disabled={syncStatus.state==="syncing"}>
                   Sincronizar agora
                 </Button>
                 <Button

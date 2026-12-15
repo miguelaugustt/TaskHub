@@ -2,6 +2,7 @@ import React from "react";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import type { User } from "../types";
 import { clearAuthStorage, getStoredToken, STORAGE_KEYS } from "../services/api";
+import { forgetAccount } from "../services/syncCache";
 import { supabase } from "../services/supabase";
 import {
   evaluatePasswordStrength,
@@ -476,6 +477,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           "Não foi possível excluir a conta. Verifique a configuração do banco.",
         );
       }
+      await forgetAccount(user.id).catch(()=>undefined);
+      localStorage.removeItem(`taskhub_data_v2_${user.id}`);
       await supabase.auth.signOut();
       setUser(null);
       return;

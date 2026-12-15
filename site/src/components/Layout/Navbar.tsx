@@ -107,7 +107,7 @@ const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { tasks, devices, triggerSync } = useData();
+  const { tasks, devices, triggerSync, syncStatus } = useData();
 
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [drawerTab, setDrawerTab] = React.useState<"notifications" | "history">("notifications");
@@ -137,6 +137,7 @@ const Navbar: React.FC = () => {
     navigate("/login", { replace: true });
   };
 
+  const syncLabel=syncStatus.state==="storage"?"Falha no armazenamento":syncStatus.state==="offline"?"Sem internet":syncStatus.state==="retry"?"Tentando sincronizar":syncStatus.pending?"Enviando alterações":"";
   const handleSync = async () => {
     if (isSyncing) return;
     setIsSyncing(true);
@@ -204,6 +205,7 @@ const Navbar: React.FC = () => {
 
         {/* Ações rápidas e perfil no rodapé da sidebar */}
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", paddingTop: "12px", borderTop: "1px solid var(--cv-border)" }}>
+          {syncLabel && <NavLink className="sync-warning" to="/settings?section=sync">{syncLabel} · {syncStatus.pending}</NavLink>}
           <div className="side-tools">
             <button
               type="button"
@@ -211,10 +213,10 @@ const Navbar: React.FC = () => {
               style={{ minHeight: "40px", padding: "0 10px" }}
               onClick={() => void handleSync()}
               disabled={isSyncing}
-              aria-label="Atualizar dados"
+              aria-label={syncLabel ? syncLabel + ". Atualizar dados" : "Atualizar dados"} data-pending={!!syncLabel}
               title="Enviar e receber alterações"
             >
-              <IconRefresh spinning={isSyncing} />
+              <IconRefresh spinning={isSyncing || syncStatus.state==="syncing"} />
               <span className="visually-hidden">Atualizar</span>
             </button>
             <button
@@ -293,10 +295,10 @@ const Navbar: React.FC = () => {
             className="th-icon-btn"
             onClick={() => void handleSync()}
             disabled={isSyncing}
-            aria-label="Atualizar dados"
+            aria-label={syncLabel ? syncLabel + ". Atualizar dados" : "Atualizar dados"} data-pending={!!syncLabel}
             title="Enviar e receber alterações"
           >
-            <IconRefresh spinning={isSyncing} />
+            <IconRefresh spinning={isSyncing || syncStatus.state==="syncing"} />
           </button>
           <button
             type="button"

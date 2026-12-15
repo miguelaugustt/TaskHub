@@ -14,14 +14,13 @@ import {
   safeJsonParse,
   validateAutomationPath,
 } from "../utils/security";
-import { isSupabaseConfigured } from "../services/supabase";
+import { supabase } from "../services/supabase";
+import type { CloudSnapshot } from "../services/cloudStore";
 import {
-  flushPendingCloudSaves,
-  loadUserData,
-  queueUserDataSave,
-  subscribeUserDataChanges,
-  type CloudSnapshot,
-} from "../services/cloudStore";
+  idleStatus,
+  SyncEngine,
+  type SyncStatus,
+} from "../services/syncEngine";
 import {
   isRealAutomationAvailable,
   runAutomationOnDesktop,
@@ -41,6 +40,7 @@ interface PersistedUserData {
 }
 
 interface DataContextValue {
+  syncStatus: SyncStatus;
   tasks: Task[];
   automations: Automation[];
   devices: Device[];
@@ -80,7 +80,6 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   autoSync: true,
   syncIntervalMinutes: 1,
   twoFactorEnabled: false,
-  lastSyncAt: new Date().toISOString(),
 };
 
 function createEmptyData(): PersistedUserData {
@@ -103,16 +102,6 @@ function fromCloudSnapshot(snapshot: CloudSnapshot): PersistedUserData {
       ...(snapshot.preferences || {}),
     },
     syncHistory: snapshot.syncHistory,
-  };
-}
-
-function toCloudSnapshot(data: PersistedUserData): CloudSnapshot {
-  return {
-    tasks: data.tasks,
-    automations: data.automations,
-    devices: data.devices,
-    preferences: data.preferences,
-    syncHistory: data.syncHistory,
   };
 }
 
@@ -213,230 +202,98 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const storageKey = userId ? `taskhub_data_v2_${userId}` : null;
-
-  const [data, setData] = React.useState<PersistedUserData>(() =>
-    createEmptyData(),
+  return (
+    <AccountData key={userId} user={user}>
+      {children}
+    </AccountData>
   );
-  const localMutationVersionRef = React.useRef(0);
-  // Usuário cujos dados já foram carregados (evita interagir antes da nuvem
-  // responder e sobrescrever dados remotos com um snapshot vazio).
-  const [loadedUserId, setLoadedUserId] = React.useState<string | null>(null);
+};
 
-  // Carrega dados do usuário autenticado (Supabase ou cache local)
+// Remontar na troca de conta também encerra alarmes e callbacks da sessão anterior.
+const AccountData: React.FC<
+  React.PropsWithChildren<{ user: ReturnType<typeof useAuth>["user"] }>
+> = ({ user, children }) => {
+  const { isLoading } = useAuth();
+  const userId = user?.id ?? null;
+  const storageKey = userId ? "taskhub_data_v2_" + userId : null;
+  const [data, setData] = React.useState(createEmptyData);
+  const current = React.useRef(data);
+  const engine = React.useRef<SyncEngine | null>(null);
+  const [syncStatus, setSyncStatus] = React.useState<SyncStatus>(idleStatus);
+  const [ready, setReady] = React.useState(!userId);
+
   React.useEffect(() => {
-    if (!userId) {
-      setData(createEmptyData());
-      setLoadedUserId(null);
-      return;
-    }
-
-    let active = true;
-    const localKey = `taskhub_data_v2_${userId}`;
-
-    const loadLocal = () => {
-      let raw: string | null = null;
-      try {
-        raw = localStorage.getItem(localKey);
-      } catch {
-        raw = null;
-      }
-      const parsed = safeJsonParse<PersistedUserData>(
-        raw,
+    if (!userId || !storageKey) return;
+    let initial = createEmptyData();
+    try {
+      const cached = safeJsonParse<PersistedUserData>(
+        localStorage.getItem(storageKey),
         isValidPersistedData,
       );
-
-      if (parsed) {
-        localMutationVersionRef.current = 0;
-        setData({
-          ...parsed,
-          tasks: normalizeTaskOverdueStatus(parsed.tasks),
-          preferences: {
-            ...DEFAULT_PREFERENCES,
-            ...(parsed.preferences || {}),
-          },
-          syncHistory: Array.isArray(parsed.syncHistory)
-            ? parsed.syncHistory
-            : [],
+      if (cached)
+        initial = fromCloudSnapshot({
+          ...cached,
+          syncHistory: cached.syncHistory ?? [],
         });
-      } else {
-        localMutationVersionRef.current = 0;
-        const empty = createEmptyData();
-        try {
-          localStorage.setItem(localKey, JSON.stringify(empty));
-        } catch {
-          // Sem localStorage: segue apenas em memória.
-        }
-        setData(empty);
-      }
-      setLoadedUserId(userId);
-    };
-
-    if (isSupabaseConfigured) {
-      // Se a nuvem demorar demais (rede lenta/offline sem rejeição), usa o
-      // cache local para o app não ficar preso no carregamento.
-      let settled = false;
-      const fallbackTimer = window.setTimeout(() => {
-        if (!active || settled) return;
-        settled = true;
-        loadLocal();
-      }, 8000);
-
-      loadUserData(userId)
-        .then((snapshot) => {
-          if (!active || settled) return;
-          settled = true;
-          window.clearTimeout(fallbackTimer);
-          if (!snapshot) {
-            loadLocal();
-            return;
-          }
-          localMutationVersionRef.current = 0;
-          const nextData = fromCloudSnapshot(snapshot);
-          setData(nextData);
-          try {
-            localStorage.setItem(localKey, JSON.stringify(nextData));
-          } catch {
-            // O cache é opcional; os dados do Supabase continuam disponíveis.
-          }
-          setLoadedUserId(userId);
-        })
-        .catch((error: unknown) => {
-          console.error("Falha ao carregar dados da nuvem:", error);
-          if (!active || settled) return;
-          settled = true;
-          window.clearTimeout(fallbackTimer);
-          loadLocal();
-        });
-
-      return () => {
-        active = false;
-        window.clearTimeout(fallbackTimer);
-      };
+    } catch {
+      /* O IndexedDB ainda pode estar disponível. */
     }
-
-    loadLocal();
-    return () => {
-      active = false;
+    const apply = (snapshot: CloudSnapshot) => {
+      current.current = fromCloudSnapshot(snapshot);
+      setData(current.current);
+      setReady(true);
     };
-  }, [userId]);
+    if (!supabase) {
+      apply(initial);
+      return;
+    }
+    const session = new SyncEngine(
+      userId,
+      supabase,
+      initial,
+      apply,
+      setSyncStatus,
+    );
+    engine.current = session;
+    void session.start();
+    return () => {
+      session.stop();
+      engine.current = null;
+    };
+  }, [userId, storageKey]);
 
   const updateAndPersist = React.useCallback(
     (updater: (prev: PersistedUserData) => PersistedUserData) => {
-      setData((prev) => {
-        const next = updater(prev);
-        localMutationVersionRef.current += 1;
-        if (storageKey) {
-          try {
-            localStorage.setItem(storageKey, JSON.stringify(next));
-          } catch {
-            // Quota/armazenamento indisponível: mantém os dados em memória.
-          }
+      if (!storageKey) return;
+      const prev = current.current;
+      const next = updater(prev);
+      current.current = next;
+      setData(next);
+      if (supabase) engine.current?.save(prev, next);
+      else {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(next));
+        } catch {
+          setSyncStatus((s) => ({ ...s, state: "storage" }));
         }
-        if (isSupabaseConfigured && userId) {
-          void queueUserDataSave(
-            userId,
-            toCloudSnapshot(next),
-            toCloudSnapshot(prev),
-          );
-        }
-        return next;
-      });
+      }
     },
-    [storageKey, userId],
+    [storageKey],
   );
 
-  // Cross-device sync: Realtime is the fast path; focus/online events and the
-  // user's configured interval recover changes after sleep or lost sockets.
+  // Recalcula prazos mesmo quando o banco não envia nenhum evento.
   React.useEffect(() => {
-    if (
-      !isSupabaseConfigured ||
-      !userId ||
-      loadedUserId !== userId ||
-      !data.preferences.autoSync
-    ) {
-      return;
-    }
-
-    let active = true;
-    let debounceTimer = 0;
-    let lastRefreshAt = 0;
-
-    const refreshFromCloud = async (force = false) => {
-      if (!active || (!force && Date.now() - lastRefreshAt < 5_000)) return;
-      lastRefreshAt = Date.now();
-
-      try {
-        await flushPendingCloudSaves();
-        if (!active) return;
-        const localVersion = localMutationVersionRef.current;
-        const snapshot = await loadUserData(userId);
-        if (
-          !active ||
-          !snapshot ||
-          localMutationVersionRef.current !== localVersion
-        ) {
-          return;
-        }
-
-        const nextData = fromCloudSnapshot(snapshot);
-        setData((current) => {
-          if (
-            !active ||
-            localMutationVersionRef.current !== localVersion
-          ) {
-            return current;
-          }
-          try {
-            if (storageKey) {
-              localStorage.setItem(storageKey, JSON.stringify(nextData));
-            }
-          } catch {
-            // The in-memory state still receives the remote update.
-          }
-          return nextData;
-        });
-      } catch (error) {
-        console.warn("Não foi possível atualizar dados do Supabase:", error);
+    if (!ready || !userId) return;
+    const timer = window.setInterval(() => {
+      const prev = current.current;
+      const tasks = normalizeTaskOverdueStatus(prev.tasks);
+      if (tasks.some((t, i) => t !== prev.tasks[i])) {
+        current.current = { ...prev, tasks };
+        setData(current.current);
       }
-    };
-
-    const scheduleRefresh = () => {
-      window.clearTimeout(debounceTimer);
-      debounceTimer = window.setTimeout(() => {
-        void refreshFromCloud();
-      }, 350);
-    };
-    const unsubscribe = subscribeUserDataChanges(userId, scheduleRefresh);
-    const pollTimer = window.setInterval(
-      () => void refreshFromCloud(),
-      60_000,
-    );
-    const onResume = () => {
-      if (document.visibilityState === "visible") {
-        void refreshFromCloud();
-      }
-    };
-
-    window.addEventListener("focus", onResume);
-    window.addEventListener("online", onResume);
-    document.addEventListener("visibilitychange", onResume);
-
-    return () => {
-      active = false;
-      window.clearTimeout(debounceTimer);
-      window.clearInterval(pollTimer);
-      window.removeEventListener("focus", onResume);
-      window.removeEventListener("online", onResume);
-      document.removeEventListener("visibilitychange", onResume);
-      unsubscribe();
-    };
-  }, [
-    data.preferences.autoSync,
-    loadedUserId,
-    storageKey,
-    userId,
-  ]);
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, [ready, userId]);
 
   // Tarefas
   const addTask = React.useCallback(
@@ -507,9 +364,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
           if (t.id !== id) return t;
           return {
             ...t,
-            status: t.status === "concluida"
-              ? (t.dueDate && isTaskOverdue(t.dueDate, t.dueTime) ? "atrasada" : "pendente")
-              : "concluida",
+            status:
+              t.status === "concluida"
+                ? t.dueDate && isTaskOverdue(t.dueDate, t.dueTime)
+                  ? "atrasada"
+                  : "pendente"
+                : "concluida",
             completedAt:
               t.status === "concluida" ? undefined : new Date().toISOString(),
           };
@@ -810,9 +670,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Android (APK): agenda lembretes nativos 5 minutos antes do vencimento
   React.useEffect(() => {
-    if (!isAndroidNative() || !user || !data.preferences.notifications) return;
-    void scheduleTaskReminders(data.tasks);
-  }, [data.tasks, data.preferences.notifications, user]);
+    if (!isAndroidNative() || !ready || isLoading) return;
+    void scheduleTaskReminders(
+      user && data.preferences.notifications ? data.tasks : [],
+    );
+  }, [data.tasks, data.preferences.notifications, user, ready, isLoading]);
 
   // Dispositivos
   const addDevice = React.useCallback(
@@ -896,60 +758,26 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const triggerSync = React.useCallback(async (): Promise<SyncLogEntry> => {
-    let remoteSnapshot: CloudSnapshot | null = null;
-    let remoteSnapshotVersion: number | null = null;
-    if (isSupabaseConfigured && userId) {
-      try {
-        await flushPendingCloudSaves();
-        const requestVersion = localMutationVersionRef.current;
-        const loadedSnapshot = await loadUserData(userId);
-        if (
-          loadedSnapshot &&
-          requestVersion === localMutationVersionRef.current
-        ) {
-          remoteSnapshot = loadedSnapshot;
-          remoteSnapshotVersion = requestVersion;
-        }
-      } catch (error) {
-        console.warn("Sincronização manual indisponível:", error);
-      }
-    }
-
-    const now = new Date().toISOString();
-    const source = remoteSnapshot
-      ? fromCloudSnapshot(remoteSnapshot)
-      : data;
-    const remoteDataWasLoaded = Boolean(
-      remoteSnapshot &&
-        remoteSnapshotVersion === localMutationVersionRef.current,
-    );
+    const session = engine.current;
+    const ok = await session?.sync();
     const entry: SyncLogEntry = {
       id: generateId("syn"),
-      timestamp: now,
-      status: remoteDataWasLoaded ? "success" : "warning",
-      summary:
-        remoteDataWasLoaded
-          ? `${source.tasks.length} tarefas, ${source.automations.length} automações e ${source.devices.length} dispositivos atualizados pela conta Supabase.`
-          : isSupabaseConfigured
-            ? "Não foi possível acessar o Supabase. As alterações continuam salvas neste aparelho."
-            : "Alterações salvas neste aparelho. Configure o Supabase para sincronizar entre dispositivos.",
+      timestamp: new Date().toISOString(),
+      status: ok ? "success" : "warning",
+      summary: ok
+        ? "Dados sincronizados com o Supabase."
+        : session
+          ? "Sincronização incompleta. Confira o estado da fila nas configurações."
+          : "Modo local. Os dados ficam neste aparelho.",
     };
-    updateAndPersist((prev) => {
-      const useRemoteSnapshot = Boolean(
-        remoteSnapshot &&
-          remoteSnapshotVersion === localMutationVersionRef.current,
-      );
-      const base = useRemoteSnapshot
-        ? fromCloudSnapshot(remoteSnapshot as CloudSnapshot)
-        : prev;
-      return {
-        ...base,
-        preferences: { ...base.preferences, lastSyncAt: now },
-        syncHistory: [entry, ...base.syncHistory].slice(0, 15),
-      };
-    });
+    if (!session || (ok && session === engine.current)) {
+      updateAndPersist((prev) => ({
+        ...prev,
+        syncHistory: [entry, ...prev.syncHistory].slice(0, 15),
+      }));
+    }
     return entry;
-  }, [data, updateAndPersist, userId]);
+  }, [updateAndPersist]);
 
   const exportUserData = React.useCallback((): string => {
     const payload = {
@@ -964,10 +792,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     return JSON.stringify(payload, null, 2);
   }, [data, user]);
 
-  // Aguarda o carregamento inicial (nuvem ou cache) antes de renderizar as
-  // telas: evita o "flash" de dados vazios e impede que uma alteração feita
-  // antes da resposta sobrescreva os dados remotos com um snapshot vazio.
-  if (userId && loadedUserId !== userId) {
+  // Lê a réplica e as alterações pendentes da conta antes de liberar edições.
+  if (!ready) {
     return (
       <div className="cv-shell" aria-busy="true">
         <div className="d-flex justify-content-center align-items-center py-5">
@@ -980,6 +806,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
   return (
     <DataContext.Provider
       value={{
+        syncStatus,
         tasks: data.tasks,
         automations: data.automations,
         devices: data.devices,
@@ -1003,6 +830,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({
         exportUserData,
       }}
     >
+      {syncStatus.state === "storage" && (
+        <div className="alert alert-danger mb-0" role="alert">
+          Não foi possível gravar neste aparelho. Mantenha o app aberto e
+          exporte os dados em Configurações.
+        </div>
+      )}
       {children}
     </DataContext.Provider>
   );

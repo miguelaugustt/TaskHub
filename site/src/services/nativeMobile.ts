@@ -62,7 +62,8 @@ export async function requestNotificationPermission(): Promise<boolean> {
   }
 
   try {
-    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const { LocalNotifications } =
+      await import("@capacitor/local-notifications");
     const current = await LocalNotifications.checkPermissions();
     if (current.display === "granted") return true;
     const requested = await LocalNotifications.requestPermissions();
@@ -75,7 +76,8 @@ export async function requestNotificationPermission(): Promise<boolean> {
 /** Cria o canal de notificações (obrigatório no Android 8+). */
 async function ensureNotificationChannel(): Promise<void> {
   try {
-    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const { LocalNotifications } =
+      await import("@capacitor/local-notifications");
     await LocalNotifications.createChannel({
       id: NOTIFICATION_CHANNEL_ID,
       name: "Lembretes de tarefas",
@@ -99,7 +101,8 @@ export async function notifyNative(
     const granted = await requestNotificationPermission();
     if (!granted) return false;
     await ensureNotificationChannel();
-    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const { LocalNotifications } =
+      await import("@capacitor/local-notifications");
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -135,7 +138,8 @@ function taskNotificationId(id: string): number {
  */
 async function exactAlarmsAllowed(): Promise<boolean> {
   try {
-    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const { LocalNotifications } =
+      await import("@capacitor/local-notifications");
     const status = await LocalNotifications.checkExactNotificationSetting();
     return status.exact_alarm === "granted";
   } catch {
@@ -148,14 +152,18 @@ async function exactAlarmsAllowed(): Promise<boolean> {
  * Cada lembrete dispara 5 minutos antes do horário, igual ao app web/Windows.
  * Cancela os lembretes anteriores para evitar duplicidade.
  */
-export async function scheduleTaskReminders(tasks: Task[]): Promise<void> {
+let reminders = Promise.resolve();
+export function scheduleTaskReminders(tasks: Task[]): Promise<void> {
+  // Uma sessão anterior não pode terminar de agendar após o logout.
+  reminders = reminders.then(() => replaceReminders(tasks));
+  return reminders;
+}
+
+async function replaceReminders(tasks: Task[]): Promise<void> {
   if (!isNativeMobile()) return;
   try {
-    const granted = await requestNotificationPermission();
-    if (!granted) return;
-
-    await ensureNotificationChannel();
-    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const { LocalNotifications } =
+      await import("@capacitor/local-notifications");
 
     const pending = await LocalNotifications.getPending();
     if (pending.notifications.length > 0) {
@@ -164,12 +172,16 @@ export async function scheduleTaskReminders(tasks: Task[]): Promise<void> {
       });
     }
 
+    if (!tasks.length || !(await requestNotificationPermission())) return;
+    await ensureNotificationChannel();
     const now = Date.now();
     const horizon = now + 30 * 24 * 60 * 60 * 1000;
     const exactAllowed = await exactAlarmsAllowed();
 
     const notifications = tasks
-      .filter((task) => task.status !== "concluida" && task.status !== "cancelada")
+      .filter(
+        (task) => task.status !== "concluida" && task.status !== "cancelada",
+      )
       .filter((task) => Boolean(task.dueDate))
       .map((task) => {
         const time = task.dueTime ? task.dueTime : "09:00";
@@ -180,6 +192,7 @@ export async function scheduleTaskReminders(tasks: Task[]): Promise<void> {
         ({ when }) =>
           Number.isFinite(when) && when > now + 60_000 && when <= horizon,
       )
+      .sort((a, b) => a.when - b.when)
       .slice(0, 50)
       .map(({ task, when }) => ({
         id: taskNotificationId(task.id),

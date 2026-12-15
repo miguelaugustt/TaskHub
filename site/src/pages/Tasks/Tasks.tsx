@@ -108,6 +108,19 @@ const TasksPage: React.FC = () => {
       });
   }, [tasks, searchTerm, filterStatus, filterPriority, filterCategory, sortBy]);
 
+  const pageSize=30;
+  const [page,setPage]=React.useState(1);
+  React.useEffect(()=>setPage(1),[searchTerm,filterStatus,filterPriority,filterCategory,sortBy,viewMode]);
+  const pages=Math.max(1,Math.ceil(filteredTasks.length/pageSize));
+  const currentPage=Math.min(page,pages);
+  const pageTasks=filteredTasks.slice((currentPage-1)*pageSize,currentPage*pageSize);
+  const listTitle=React.useRef<HTMLHeadingElement>(null);
+  const showPage=(target:number)=>{
+    setPage(target);
+    listTitle.current?.focus({preventScroll:true});
+    listTitle.current?.scrollIntoView({block:"start"});
+  };
+
   const switchView = (mode: ViewMode) => {
     setViewMode(mode);
     const next = new URLSearchParams(searchParams);
@@ -178,7 +191,7 @@ const TasksPage: React.FC = () => {
         }}
       >
         <div>
-          <h1 id="tasks-title" className="page-title">
+          <h1 ref={listTitle} tabIndex={-1} id="tasks-title" className="page-title">
             Minhas tarefas
           </h1>
           <p className="page-subtitle mt-1">
@@ -376,7 +389,7 @@ const TasksPage: React.FC = () => {
               gap: 0,
             }}
           >
-            {filteredTasks.map((task) => {
+            {pageTasks.map((task) => {
               const done = task.status === "concluida";
               return (
                 <li
@@ -592,6 +605,13 @@ const TasksPage: React.FC = () => {
         </div>
       )}
 
+      {viewMode==="list" && pages>1 && (
+        <nav className="task-pages" aria-label="Páginas de tarefas">
+          <button type="button" className="th-btn th-btn-outline" disabled={currentPage===1} onClick={()=>showPage(currentPage-1)}>Anterior</button>
+          <span aria-live="polite">{currentPage} de {pages}</span>
+          <button type="button" className="th-btn th-btn-outline" disabled={currentPage===pages} onClick={()=>showPage(currentPage+1)}>Próxima</button>
+        </nav>
+      )}
       {/* Categorias */}
       <Modal
         isOpen={categoriesModalOpen}
