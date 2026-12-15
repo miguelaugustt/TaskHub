@@ -4,7 +4,7 @@ O projeto agora tem três pastas de versões:
 
 - site/     -> site web/PWA (React + Vite)
 - windows/  -> aplicativo instalável para Windows (Electron)
-- android/  -> reservado para o futuro APK
+- android/  -> aplicativo Android (APK)
 
 ## 1. Rodar o site
 
@@ -50,7 +50,7 @@ npm run windows:build
 Instalador gerado em:
 
 ```text
-windows\release\TaskHub-Setup-1.0.0.exe
+windows\release\TaskHub-Setup-1.2.0.exe
 ```
 
 Teste automatizado do aplicativo:
@@ -96,7 +96,7 @@ Sem essas variáveis, o site e o app Windows funcionam em modo local.
 
 - site/      -> interface React/Vite compartilhada
 - windows/   -> Electron, instalador NSIS e testes
-- android/   -> próxima fase (APK)
+- android/   -> aplicativo Android (APK)
 - supabase/  -> schema.sql com tabelas, RLS e RPC
 - vercel.json -> deploy do site
 
@@ -111,4 +111,4 @@ Sem essas variáveis, o site e o app Windows funcionam em modo local.
 ---
 
 TaskHub - Gerenciador Inteligente de Tarefas
-Versão 1.0.0 - Site + Windows
+Versão 1.2.0 - Site + Windows + Android

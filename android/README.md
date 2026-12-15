@@ -19,7 +19,7 @@ aplicativo Windows, com navegação responsiva própria para celular.
   - canal "Lembretes de tarefas" + permissão `POST_NOTIFICATIONS` (Android 13+).
 - **Botão voltar** do Android navega no histórico do app e sai nas telas raiz.
 - **Deep links** `taskhub://app/...` abrem a rota correspondente.
-- **APK debug pronto** em `release/TaskHub-Android-1.0.0-debug.apk` (6 MB).
+- **APK release assinado** em `release/TaskHub-Android-1.2.0.apk` (1,86 MB).
 
 > Automações `.bat`/`.cmd`/`.ps1` continuam exclusivas do app Windows aberto.
 > No Android o app gerencia tarefas/automações e envia os lembretes.
@@ -96,15 +96,14 @@ $env:JAVA_HOME = (Get-ChildItem "$env:LOCALAPPDATA\TaskHubTools\jdk21" -Director
 
 1. Ative **Fontes desconhecidas** / **Instalar apps desconhecidos** para o app de
    arquivos (ou use `adb install`).
-2. Copie `android/release/TaskHub-Android-1.0.0-debug.apk` para o celular e abra.
+2. Copie `android/release/TaskHub-Android-1.2.0.apk` para o celular e abra.
 3. Ou via cabo USB com depuração USB ativa:
    ```powershell
-   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\release\TaskHub-Android-1.0.0-debug.apk
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\release\TaskHub-Android-1.2.0.apk
    ```
 
-O APK de debug é assinado com a chave de debug do Android — serve para testes
-pessoais; para publicar na Play Store gere um `assembleRelease`/`bundleRelease`
-assinado com sua própria keystore.
+O APK de release é assinado com a keystore própria do projeto (`android/keystore.properties`,
+fora do Git). Para publicar na Play Store, gere um `bundleRelease` (AAB) com a mesma keystore.
 
 ## Observações
 

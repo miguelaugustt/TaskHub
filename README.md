@@ -60,7 +60,7 @@ npm run windows:build
 O instalador será criado em:
 
 ```
-windows/release/TaskHub-Setup-1.0.0.exe
+windows/release/TaskHub-Setup-1.2.0.exe
 ```
 
 O `.exe` é um instalador NSIS com:

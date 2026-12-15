@@ -6,16 +6,16 @@
 |--------|-------|--------|
 | Site / PWA | `site/` | ✅ Concluída |
 | Aplicativo Windows | `windows/` | ✅ Instalador NSIS gerado |
-| Android (APK) | `android/` | ✅ APK debug gerado (Capacitor) |
+| Android (APK) | `android/` | ✅ APK release 1.2.0 gerado (Capacitor) |
 
-**Última atualização:** 14/12/2026
+**Última atualização:** 15/12/2026
 
 ---
 
 ## 🪟 Aplicativo Windows
 
 - Electron + Vite, com o mesmo código do site.
-- Instalador NSIS (`TaskHub-Setup-1.0.0.exe`) com atalhos, escolha de pasta e desinstalador.
+- Instalador NSIS (`TaskHub-Setup-1.2.0.exe`) com atalhos, escolha de pasta e desinstalador.
 - Protocolo interno `taskhub://` com SPA fallback.
 - CSP restritiva nas respostas do protocolo.
 - `contextIsolation`, `sandbox` e `nodeIntegration: false`.
@@ -32,7 +32,7 @@
 
 - Capacitor 9 empacotando o build do site (`site/dist`) em WebView nativo; mesmo visual "Caderno Vivo".
 - ID `com.miguelaugustt.taskhub`, label **TaskHub**, `compileSdk`/`targetSdk` 37, `minSdk` 26.
-- **APK debug gerado:** `android/release/TaskHub-Android-1.0.0-debug.apk` (6,1 MB).
+- **APK release assinado:** `android/release/TaskHub-Android-1.2.0.apk` (1,86 MB).
 - Layout responsivo: topbar + barra inferior mobile (4 destinos + "Mais"), safe-area e alvos de toque ≥ 44px.
 - Splash em papel (`#FAF7F2`) e carvão (`#161412`) no tema escuro; status bar acompanha o tema.
 - Ícone adaptativo e splashes gerados do logo (`android/scripts/generate-assets.ps1`).
@@ -71,7 +71,7 @@
 | TypeScript (`tsc --noEmit`) | ✅ |
 | `cap sync android` | ✅ 5 plugins |
 | Gradle `assembleDebug` | ✅ BUILD SUCCESSFUL |
-| APK gerado e validado (`aapt2 dump badging`) | ✅ 6,1 MB |
+| APK gerado e validado (`aapt2 dump badging`) | ✅ 1,86 MB (release 1.2.0) |
 | Fluxo Supabase real | ⏳ requer credenciais |
 
 ## 📊 Resultados dos Testes Finais
@@ -88,7 +88,7 @@
 2. O `AuthSync` redireciona para `/dashboard` quando `isAuthenticated=true`
 3. O Dashboard é renderizado com os dados corretos
 
-**Instalador gerado:** `TaskHub-Setup-1.0.0.exe` (122 MB, NSIS, não assinado)
+**Instalador gerado:** `TaskHub-Setup-1.2.0.exe` (117 MB, NSIS, não assinado)
 
 ---
 
@@ -200,7 +200,7 @@ TaskHub/
 - [x] Splash, ícone adaptativo e status bar no tema "Caderno Vivo".
 - [x] Notificações nativas e lembretes agendados de tarefas.
 - [x] Botão voltar nativo e deep links `taskhub://app/...`.
-- [x] APK debug gerado e validado (`android/release/TaskHub-Android-1.0.0-debug.apk`).
+- [x] APK release 1.2.0 gerado e validado (`android/release/TaskHub-Android-1.2.0.apk`).
 - [ ] APK/AAB de release assinado (requer keystore própria).
 - [ ] Publicação na Play Store e push remoto (FCM).
 
@@ -229,6 +229,6 @@ TaskHub/
 2. Dois PCs com a mesma conta podem executar a mesma automação no mesmo horário (não há coordenação entre dispositivos).
 3. Sem Realtime/fila offline, a sincronização entre aparelhos é por carregamento/salvamento.
 4. Instalador Windows não assinado.
-5. APK Android atual é debug (assinado com chave de debug); release/Play Store exige keystore própria.
+5. APK Android é release assinado com keystore própria; publicação na Play Store ainda exige AAB e conta de desenvolvedor.
 6. Automações `.bat`/`.cmd`/`.ps1` só executam no app Windows aberto; no Android ficam como gerenciamento/simulação.
 7. Fluxo Supabase precisa ser validado com um projeto real.
