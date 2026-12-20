@@ -216,6 +216,7 @@ test("sem internet, reinício, erro do servidor e reenvio após reconectar", asy
     }) as never;
   db.removeChannel = async () => "ok";
   let view = empty;
+  let authenticated = false;
   const start = async () => {
     const session = new SyncEngine(
       "u",
@@ -225,6 +226,9 @@ test("sem internet, reinício, erro do servidor e reenvio após reconectar", asy
         view = s;
       },
       () => {},
+      async () => {
+        if (!authenticated) throw new Error("Sessão não renovada");
+      },
     );
     await session.start();
     return session;
@@ -237,6 +241,9 @@ test("sem internet, reinício, erro do servidor e reenvio após reconectar", asy
     session = await start();
     assert.equal(view.tasks[0].title, "Uma");
     Object.defineProperty(navigator, "onLine", { value: true });
+    assert.equal(await session.sync(), false);
+    assert.equal((await readCache("u", empty)).changes.length, 1);
+    authenticated = true;
     state.fail = true;
     assert.equal(await session.sync(), false);
     assert.equal((await readCache("u", empty)).changes.length, 1);

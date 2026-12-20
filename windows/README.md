@@ -34,7 +34,7 @@ npm run dist
 Saída:
 
 ```text
-release\TaskHub-Setup-1.2.0.exe
+release\TaskHub-Setup-1.3.0.exe
 ```
 
 O instalador é NSIS, por usuário, permite escolher a pasta, cria atalhos e mantém os dados ao desinstalar.

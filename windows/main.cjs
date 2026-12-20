@@ -819,6 +819,18 @@ function runSmokeTest(window) {
         }
 
         if (errors.length === 0) {
+          const useLocal = await window.webContents.executeJavaScript(
+            'document.body.innerText.includes("Usar conta local offline")',
+          );
+          if (useLocal) {
+            const loaded = new Promise((resolve) => window.webContents.once("did-finish-load", resolve));
+            await window.webContents.executeJavaScript(
+              'localStorage.setItem("taskhub_local_mode", "1")',
+            );
+            window.reload();
+            await loaded;
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
           const registration = await window.webContents.executeJavaScript(
             `(async () => {
               const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

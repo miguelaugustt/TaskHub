@@ -28,6 +28,7 @@ android/keystore.properties
 
 # Saídas de build Android e arquivos de distribuição
 android/.gradle/
+android/.kotlin/
 android/build/
 android/app/build/
 android/capacitor-cordova-android-plugins/

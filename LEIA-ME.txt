@@ -50,7 +50,7 @@ npm run windows:build
 Instalador gerado em:
 
 ```text
-windows\release\TaskHub-Setup-1.2.0.exe
+windows\release\TaskHub-Setup-1.3.0.exe
 ```
 
 Teste automatizado do aplicativo:
@@ -98,4 +98,4 @@ Sem essas variáveis, o site e o app Windows funcionam em modo local.
 ---
 
 TaskHub - Gerenciador Inteligente de Tarefas
-Versão 1.2.0 - Site + Windows + Android
+Versão 1.3.0 - Site + Windows + Android

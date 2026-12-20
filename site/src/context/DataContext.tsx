@@ -8,7 +8,8 @@ import type {
   UserPreferences,
 } from "../types";
 import { useAuth } from "./AuthContext";
-import { getTaskDueTimestamp, isTaskOverdue } from "../utils/date";
+import { activeReminder } from "../utils/reminders";
+import { isTaskOverdue } from "../utils/date";
 import {
   generateId,
   safeJsonParse,
@@ -247,12 +248,19 @@ const AccountData: React.FC<
       apply(initial);
       return;
     }
+    const client = supabase;
     const session = new SyncEngine(
       userId,
-      supabase,
+      client,
       initial,
       apply,
       setSyncStatus,
+      async () => {
+        // A réplica offline não autoriza o envio sem renovar a sessão.
+        const result = await client.auth.getSession();
+        if (result.error || result.data.session?.user.id !== userId)
+          throw new Error("Sessão indisponível");
+      },
     );
     engine.current = session;
     void session.start();
@@ -547,50 +555,27 @@ const AccountData: React.FC<
     [data.automations, updateAndPersist],
   );
 
-  // Alarme de tarefas com hora marcada: notifica 5 minutos antes do horário.
-  // Verifica a cada 30 s para disparar mesmo sem alterações nas tarefas.
+  // No Android o sistema entrega os alarmes mesmo em segundo plano.
   React.useEffect(() => {
-    if (!user || !data.preferences.notifications) return;
-
-    const fiveMinutesMs = 5 * 60 * 1000;
-    let cancelled = false;
+    if (!user || !data.preferences.notifications || isAndroidNative()) return;
 
     const tick = () => {
-      if (cancelled) return;
-
       const now = Date.now();
       const guard = loadTaskAlarmGuard();
-
-      const upcoming = data.tasks.filter((t) => {
-        if (t.status === "concluida" || t.status === "cancelada") return false;
-        if (!t.dueDate || !t.dueTime) return false;
-        const due = getTaskDueTimestamp(t.dueDate, t.dueTime);
-        if (due === null) return false;
-        const diff = due - now;
-        if (diff <= 0 || diff > fiveMinutesMs) return false;
-        return !guard[`${t.id}:${t.dueDate}T${t.dueTime}`];
-      });
-
-      if (upcoming.length === 0) return;
-
-      for (const task of upcoming) {
-        guard[`${task.id}:${task.dueDate}T${task.dueTime}`] = now;
+      for (const task of data.tasks) {
+        const alarm = activeReminder(task);
+        if (!alarm || now < alarm.when || now >= alarm.due) continue;
+        const key = `${user.id}:${task.id}:${alarm.when}`;
+        if (guard[key]) continue;
+        guard[key] = now;
+        saveTaskAlarmGuard(guard);
+        void showDesktopNotification("Lembrete de tarefa", `${task.title} · ${new Date(alarm.due).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`);
       }
-      saveTaskAlarmGuard(guard);
-
-      const alarmMessage =
-        upcoming.length === 1
-          ? `A tarefa "${upcoming[0].title}" vence em menos de 5 minutos!`
-          : `${upcoming.length} tarefas vencem em menos de 5 minutos.`;
-      showDesktopNotification("Aviso de Tarefas", alarmMessage);
     };
 
     tick();
-    const timer = window.setInterval(tick, 30_000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
+    const timer = window.setInterval(tick, 10_000);
+    return () => window.clearInterval(timer);
   }, [data.tasks, data.preferences.notifications, user]);
 
   // Agendador local: só roda no app Windows e somente com o app aberto.
@@ -668,7 +653,7 @@ const AccountData: React.FC<
     showDesktopNotification("Tarefas Atrasadas", message);
   }, [data.tasks, data.preferences.notifications, user]);
 
-  // Android (APK): agenda lembretes nativos 5 minutos antes do vencimento
+  // Android (APK): atualiza os alarmes após carregar a conta
   React.useEffect(() => {
     if (!isAndroidNative() || !ready || isLoading) return;
     void scheduleTaskReminders(

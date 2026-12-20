@@ -10,12 +10,11 @@ três alvos, com manifest PWA no site:
 - **Windows** — app desktop em Electron, com instalador NSIS e execução real de scripts.
 - **Android** — app nativo em Capacitor (WebView), com notificações locais.
 
-Todos os usuários compartilham **um único banco de dados Supabase** (PostgreSQL na
+Os usuários com conta na nuvem compartilham **um único banco de dados Supabase** (PostgreSQL na
 nuvem). O isolamento é feito por **Row Level Security (RLS)**: cada conta enxerga e
-altera apenas os próprios dados. O modo local existe apenas como fallback de
-desenvolvimento/offline quando o banco não está configurado.
+altera apenas os próprios dados. Também é possível criar uma conta local sem internet.
 
-**Versão atual:** `1.2.0`
+**Versão atual:** `1.3.0`
 
 ---
 
@@ -38,16 +37,21 @@ desenvolvimento/offline quando o banco não está configurado.
 - No **site/Android**, as automações são gerenciadas, mas scripts locais não são executados.
 
 ### Sincronização e dispositivos
-- **Um banco Supabase compartilhado por todos os usuários**, com RLS isolando cada conta.
+- **Um banco Supabase compartilhado pelas contas na nuvem**, com RLS isolando cada conta.
 - Sincronização incremental entre aparelhos, com eventos de Realtime.
 - **Fila offline** por usuário (IndexedDB): as alterações pendentes são reenviadas quando
   a conexão volta e o app está aberto.
 - Página de **Dispositivos** para acompanhar os aparelhos vinculados à conta.
 
 ### Notificações
-- **Windows:** notificações nativas do Electron.
-- **Android:** lembretes locais (vencimento, atraso e alarme de 5 minutos antes).
-- **Web:** recursos de notificação do navegador.
+Preencha a data e o horário e escolha **Lembrete** ao criar ou editar a tarefa.
+A antecedência vai de 1 minuto a 1 dia. Use **Sem lembrete** para cancelar.
+O aviso fixo de cinco minutos foi substituído por essa escolha. Tarefas antigas
+sem lembrete salvo precisam ser editadas para voltar a avisar antes do prazo.
+
+- **Windows e web** precisam estar abertos, com notificações permitidas.
+- **Android** agenda os próximos 50 avisos no sistema. O horário pode variar
+  se o aparelho restringir alarmes exatos. Abra o app para atualizar a agenda.
 
 ---
 
@@ -119,7 +123,7 @@ npm run dev
 
 Acesse <http://127.0.0.1:3000>. O app inicia vazio — clique em **Criar conta** para
 registrar seu usuário. Com o `site/.env` configurado, a conta usa o banco compartilhado;
-sem ele, o app cai no modo local (apenas para desenvolvimento/offline).
+sem ele, apenas o modo local fica disponível.
 
 Para gerar o build de produção do site:
 
@@ -148,7 +152,7 @@ npm run windows:build     # gera o instalador NSIS
 O instalador é gerado em:
 
 ```text
-windows\release\TaskHub-Setup-1.2.0.exe
+windows\release\TaskHub-Setup-1.3.0.exe
 ```
 
 O app é NSIS, por usuário, permite escolher a pasta, cria atalhos e preserva os dados
@@ -175,11 +179,11 @@ android\app\build\outputs\apk\debug\app-debug.apk
 android\app\build\outputs\apk\release\app-release.apk
 ```
 
-A cópia de distribuição é mantida em `android\release\TaskHub-Android-1.2.0.apk`.
+A cópia de distribuição é mantida em `android\release\TaskHub-Android-1.3.0.apk`.
 Para instalar no celular, ative "Instalar apps desconhecidos" ou use:
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\release\TaskHub-Android-1.2.0.apk
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\release\TaskHub-Android-1.3.0.apk
 ```
 
 ### 5. Administração do banco (Supabase)
@@ -219,12 +223,19 @@ npm run android:sync
 
 ## 🔄 Sincronização e modo offline
 
-- **Banco único:** todas as contas usam o mesmo projeto Supabase. O RLS garante que cada
+- **Banco único:** as contas na nuvem usam o mesmo projeto Supabase. O RLS garante que cada
   usuário só leia/escreva os próprios registros.
 - **Sincronização:** contas e dados são sincronizados entre dispositivos. O modo
   incremental lê apenas as alterações por conta e usa o Realtime para iniciar a busca.
-- **Modo local (fallback):** usado apenas quando o `site/.env` não está configurado
-  (desenvolvimento/offline); os dados ficam no navegador/WebView e não vão para a nuvem.
+- **Conta local** — escolha **Usar conta local offline** na entrada e depois **Criar conta**.
+  Os dados ficam só no aparelho, mesmo quando a internet volta. Para mudar de modo,
+  saia da conta e escolha **Usar conta na nuvem**. As contas são independentes.
+- **Conta na nuvem** — entre online uma vez e aguarde a primeira sincronização.
+  Sem sair da conta, reabra o app offline para consultar e editar os dados salvos.
+  A renovação da sessão e as operações da conta exigem internet.
+- **Web** — abra o site de produção online uma vez em HTTPS ou localhost para
+  instalar o cache da interface. Limpar os dados do site apaga as contas locais e
+  as alterações que ainda não foram enviadas. EXE e APK já incluem a interface.
 - **Fila offline:** no IndexedDB, cada usuário tem uma réplica e uma fila. Só os campos
   editados são enviados; uma falha mantém o lote pendente para reenvio.
 - A primeira leitura busca as coleções em páginas de até 100 linhas (30 tarefas por

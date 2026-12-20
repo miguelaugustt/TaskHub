@@ -385,10 +385,10 @@ const SettingsPage: React.FC = () => {
                   : "Esta sessão está em modo local. Para sincronizar aparelhos, entre com uma conta conectada ao Supabase em cada um."}
               </div>
 
-              <Switch label="Receber alterações dos outros aparelhos conectados à mesma conta"
+              {isCloudMode && <Switch label="Receber alterações dos outros aparelhos conectados à mesma conta"
                   checked={preferences.autoSync}
                   onChange={(e) => updatePreferences({ autoSync: e.target.checked })}
-                />
+                />}
 
               {isCloudMode && <div className="sync-stats" aria-live="polite">
                 <strong>{({idle:"Conectado",syncing:"Sincronizando…",offline:"Sem internet",retry:"Nova tentativa agendada",storage:"Falha ao gravar neste aparelho"})[syncStatus.state]}</strong>
@@ -403,9 +403,9 @@ const SettingsPage: React.FC = () => {
               </div>}
 
               <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                <Button variant="primary" size="md" onClick={handleSyncNow} disabled={syncStatus.state==="syncing"}>
+                {isCloudMode && <Button variant="primary" size="md" onClick={handleSyncNow} disabled={syncStatus.state==="syncing"}>
                   Sincronizar agora
-                </Button>
+                </Button>}
                 <Button
                   variant="outline"
                   size="md"

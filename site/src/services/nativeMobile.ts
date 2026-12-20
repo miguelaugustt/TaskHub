@@ -1,3 +1,4 @@
+import { activeReminder } from "../utils/reminders";
 import { Capacitor } from "@capacitor/core";
 import type { Task } from "../types";
 
@@ -11,9 +12,6 @@ import type { Task } from "../types";
 const STATUS_BG_LIGHT = "#F7F8FC";
 const STATUS_BG_DARK = "#101116";
 const NOTIFICATION_CHANNEL_ID = "taskhub-reminders";
-/** Mesmo aviso antecipado do app web/Windows: 5 minutos antes do vencimento. */
-const REMINDER_LEAD_MS = 5 * 60 * 1000;
-
 export function isNativeMobile(): boolean {
   return typeof window !== "undefined" && Capacitor.isNativePlatform();
 }
@@ -147,11 +145,6 @@ async function exactAlarmsAllowed(): Promise<boolean> {
   }
 }
 
-/**
- * Reagenda lembretes para tarefas com vencimento futuro (30 dias).
- * Cada lembrete dispara 5 minutos antes do horário, igual ao app web/Windows.
- * Cancela os lembretes anteriores para evitar duplicidade.
- */
 let reminders = Promise.resolve();
 export function scheduleTaskReminders(tasks: Task[]): Promise<void> {
   // Uma sessão anterior não pode terminar de agendar após o logout.
@@ -172,32 +165,23 @@ async function replaceReminders(tasks: Task[]): Promise<void> {
       });
     }
 
-    if (!tasks.length || !(await requestNotificationPermission())) return;
-    await ensureNotificationChannel();
     const now = Date.now();
-    const horizon = now + 30 * 24 * 60 * 60 * 1000;
-    const exactAllowed = await exactAlarmsAllowed();
-
-    const notifications = tasks
-      .filter(
-        (task) => task.status !== "concluida" && task.status !== "cancelada",
-      )
-      .filter((task) => Boolean(task.dueDate))
-      .map((task) => {
-        const time = task.dueTime ? task.dueTime : "09:00";
-        const due = new Date(`${task.dueDate}T${time}`).getTime();
-        return { task, when: due - REMINDER_LEAD_MS };
+    const alarms = tasks
+      .flatMap((task) => {
+        const alarm = activeReminder(task);
+        return alarm && alarm.when > now ? [{ task, ...alarm }] : [];
       })
-      .filter(
-        ({ when }) =>
-          Number.isFinite(when) && when > now + 60_000 && when <= horizon,
-      )
       .sort((a, b) => a.when - b.when)
-      .slice(0, 50)
-      .map(({ task, when }) => ({
+      .slice(0, 50);
+    if (!alarms.length || !(await requestNotificationPermission())) return;
+    await ensureNotificationChannel();
+    const exactAllowed = await exactAlarmsAllowed();
+    const notifications = alarms
+      .filter(({ when }) => when > Date.now())
+      .map(({ task, when, due }) => ({
         id: taskNotificationId(task.id),
         title: "TaskHub — tarefa chegando",
-        body: task.title,
+        body: `${task.title} · ${new Date(due).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`,
         channelId: NOTIFICATION_CHANNEL_ID,
         smallIcon: "ic_stat_taskhub",
         iconColor: "#4355ED",

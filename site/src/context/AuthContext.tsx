@@ -3,7 +3,7 @@ import type { User as SupabaseUser } from "@supabase/supabase-js";
 import type { User } from "../types";
 import { clearAuthStorage, getStoredToken, STORAGE_KEYS } from "../services/api";
 import { forgetAccount } from "../services/syncCache";
-import { supabase } from "../services/supabase";
+import { sessionKey, supabase } from "../services/supabase";
 import {
   evaluatePasswordStrength,
   generateId,
@@ -89,7 +89,7 @@ function saveAccounts(accounts: StoredLocalAccount[]): void {
   try {
     localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
   } catch {
-    // Armazenamento indisponível: a sessão local continua em memória.
+    throw new Error("Não foi possível salvar a conta neste aparelho. Confira o espaço disponível.");
   }
 }
 
@@ -121,21 +121,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   React.useEffect(() => {
     if (supabase) {
       let active = true;
+      // A renovação da sessão pode falhar sem rede. Só uma sessão ainda
+      // presente no armazenamento do SDK pode abrir a réplica desta conta.
+      const restore = (account?: SupabaseUser, retryable = false) => {
+        if (!active) return;
+        const saved = !account && retryable
+          ? safeJsonParse<{ user?: SupabaseUser; refresh_token?: string }>(
+              localStorage.getItem(sessionKey),
+            )
+          : null;
+        const profile = account ?? (saved?.refresh_token ? saved.user : undefined);
+        setUser(profile?.id ? mapSupabaseUser(profile) : null);
+        setIsLoading(false);
+      };
+      if (!navigator.onLine) restore(undefined, true);
 
       void supabase.auth
         .getSession()
-        .then(({ data }) => {
-          if (!active) return;
-          setUser(data.session?.user ? mapSupabaseUser(data.session.user) : null);
-          setIsLoading(false);
+        .then(({ data, error }) => {
+          restore(data.session?.user, !navigator.onLine || error?.name === "AuthRetryableFetchError");
         })
-        .catch(() => {
-          if (active) setIsLoading(false);
-        });
+        .catch(() => restore(undefined, true));
 
       const { data: listener } = supabase.auth.onAuthStateChange(
-        (_event, session) => {
-          setUser(session?.user ? mapSupabaseUser(session.user) : null);
+        (event, session) => {
+          if (session || event === "SIGNED_OUT") restore(session?.user);
         },
       );
 
@@ -365,7 +375,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const logout = React.useCallback(() => {
     if (supabase) {
-      void supabase.auth.signOut();
+      if (!navigator.onLine) {
+        localStorage.removeItem(sessionKey);
+        window.location.replace("/login");
+        return;
+      }
+      void supabase.auth.signOut({ scope: "local" });
     }
     clearAuthStorage();
     setUser(null);

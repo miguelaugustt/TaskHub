@@ -14,12 +14,12 @@ aplicativo Windows, com navegação responsiva própria para celular.
   - status bar acompanha o tema claro/escuro;
   - ícone adaptativo do app gerado a partir do logo (`site/public/favicon-512.png`).
 - **Notificações nativas** (`@capacitor/local-notifications`):
-  - tarefas atrasadas e alarme de 5 minutos antes (mesma lógica do Windows);
-  - lembrete agendado no horário de vencimento de cada tarefa (30 dias à frente);
+  - avisos de atraso e lembrete opcional de 1 minuto a 1 dia antes do prazo;
+  - agendamento dos próximos 50 lembretes no aparelho, inclusive offline;
   - canal "Lembretes de tarefas" + permissão `POST_NOTIFICATIONS` (Android 13+).
 - **Botão voltar** do Android navega no histórico do app e sai nas telas raiz.
 - **Deep links** `taskhub://app/...` abrem a rota correspondente.
-- **APK release assinado** em `release/TaskHub-Android-1.2.0.apk` (1,86 MB).
+- **APK release assinado** em `release/TaskHub-Android-1.3.0.apk`.
 
 > Automações `.bat`/`.cmd`/`.ps1` continuam exclusivas do app Windows aberto.
 > No Android o app gerencia tarefas/automações e envia os lembretes.
@@ -96,10 +96,10 @@ $env:JAVA_HOME = (Get-ChildItem "$env:LOCALAPPDATA\TaskHubTools\jdk21" -Director
 
 1. Ative **Fontes desconhecidas** / **Instalar apps desconhecidos** para o app de
    arquivos (ou use `adb install`).
-2. Copie `android/release/TaskHub-Android-1.2.0.apk` para o celular e abra.
+2. Copie `android/release/TaskHub-Android-1.3.0.apk` para o celular e abra.
 3. Ou via cabo USB com depuração USB ativa:
    ```powershell
-   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\release\TaskHub-Android-1.2.0.apk
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\release\TaskHub-Android-1.3.0.apk
    ```
 
 O APK de release é assinado com a keystore própria do projeto (`android/keystore.properties`,
@@ -111,4 +111,4 @@ fora do Git). Para publicar na Play Store, gere um `bundleRelease` (AAB) com a m
 - O `localStorage` do WebView persiste entre sessões do app (dados no aparelho).
 - Para usar o Supabase, configure as variáveis do site antes do `android:sync`,
   igual ao build web/Windows.
-- Versão do app: `versionName "1.2.0"` / `versionCode 5` em `android/app/build.gradle`.
+- Versão do app: `versionName "1.3.0"` / `versionCode 6` em `android/app/build.gradle`.

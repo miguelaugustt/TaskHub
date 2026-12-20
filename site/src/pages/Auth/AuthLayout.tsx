@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { FiArrowLeft, FiArrowRight, FiMoon, FiSun } from "react-icons/fi";
 import BrandMark from "../../components/Brand/BrandMark";
 import { useTheme } from "../../context/ThemeContext";
+import { isSupabaseConfigured, localMode, switchAccountMode } from "../../services/supabase";
 import "./auth.css";
 
 const slides = [
@@ -110,7 +111,9 @@ export default function AuthLayout({
         <div className="access-form">
           <h1>{register ? "Crie sua conta" : "Boas-vindas de volta!"}</h1>
           <p>
-            {register
+            {localMode
+              ? "Conta local offline. Os dados ficam só neste aparelho e não sincronizam com a nuvem."
+              : register
               ? "Preencha seus dados para começar."
               : "Entre na sua conta para continuar."}
           </p>
@@ -131,6 +134,13 @@ export default function AuthLayout({
               </>
             )}
           </div>
+          {isSupabaseConfigured && (
+            <div className="text-center mt-2">
+              <button type="button" className="th-btn th-btn-ghost" onClick={switchAccountMode}>
+                {localMode ? "Usar conta na nuvem" : "Usar conta local offline"}
+              </button>
+            </div>
+          )}
         </div>
         <footer>© {new Date().getFullYear()} TaskHub</footer>
       </section>

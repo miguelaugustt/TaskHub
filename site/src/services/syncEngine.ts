@@ -52,6 +52,7 @@ export class SyncEngine {
     private initial: CloudSnapshot,
     private render: (view: CloudSnapshot) => void,
     private report: (status: SyncStatus) => void,
+    private ensureSession?: () => Promise<void>,
   ) {
     this.transport = new CloudTransport(db, user, this.controller.signal);
   }
@@ -232,6 +233,8 @@ export class SyncEngine {
           this.again = true;
           return false;
         }
+        await this.ensureSession?.();
+        if (this.closed) return false;
         await this.transport.send(cache.changes);
         const replica = await this.transport.pull(cache.base);
         if (this.closed) return false;

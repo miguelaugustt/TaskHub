@@ -105,7 +105,7 @@ const MOBILE_PRIMARY_PATHS = ["/dashboard", "/tasks", "/calendar", "/automations
 const Navbar: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout, isCloudMode } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { tasks, devices, triggerSync, syncStatus } = useData();
 
@@ -205,6 +205,7 @@ const Navbar: React.FC = () => {
 
         {/* Ações rápidas e perfil no rodapé da sidebar */}
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", paddingTop: "12px", borderTop: "1px solid var(--cv-border)" }}>
+          {!isCloudMode && <NavLink className="small text-center" to="/settings?section=sync">Conta local offline</NavLink>}
           {syncLabel && <NavLink className="sync-warning" to="/settings?section=sync">{syncLabel} · {syncStatus.pending}</NavLink>}
           <div className="side-tools">
             <button
@@ -212,7 +213,7 @@ const Navbar: React.FC = () => {
               className="th-btn th-btn-ghost"
               style={{ minHeight: "40px", padding: "0 10px" }}
               onClick={() => void handleSync()}
-              disabled={isSyncing}
+              hidden={!isCloudMode} disabled={isSyncing}
               aria-label={syncLabel ? syncLabel + ". Atualizar dados" : "Atualizar dados"} data-pending={!!syncLabel}
               title="Enviar e receber alterações"
             >
@@ -294,7 +295,7 @@ const Navbar: React.FC = () => {
             type="button"
             className="th-icon-btn"
             onClick={() => void handleSync()}
-            disabled={isSyncing}
+            hidden={!isCloudMode} disabled={isSyncing}
             aria-label={syncLabel ? syncLabel + ". Atualizar dados" : "Atualizar dados"} data-pending={!!syncLabel}
             title="Enviar e receber alterações"
           >

@@ -1,4 +1,4 @@
-import { notifyNative } from "./nativeMobile";
+import { isNativeMobile, notifyNative } from "./nativeMobile";
 
 export interface DesktopAutomationRequest {
   id: string;
@@ -47,6 +47,15 @@ export async function showDesktopNotification(
 ): Promise<{ success: boolean } | null> {
   const bridge = getDesktopBridge();
   if (bridge?.showNotification) return bridge.showNotification({ title, body });
+
+  if (typeof Notification !== "undefined" && Notification.permission === "granted" && !isNativeMobile()) {
+    try {
+      new Notification(title, { body });
+      return { success: true };
+    } catch {
+      return { success: false };
+    }
+  }
 
   // Android/APK: cai para notificação nativa do sistema.
   const delivered = await notifyNative(title, body);

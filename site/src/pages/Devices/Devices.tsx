@@ -61,7 +61,7 @@ const DevicesPage: React.FC = () => {
       name: cleanName,
       type: newDeviceMaster ? "master" : "secondary",
       connected: true,
-      agentVersion: "1.2.0",
+      agentVersion: "1.3.0",
       os: newDeviceOs,
       isActive: true,
     });

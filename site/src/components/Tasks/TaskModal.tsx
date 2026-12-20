@@ -8,6 +8,15 @@ import type {
 } from "../../types";
 import { sanitizeMultilineText, sanitizeText } from "../../utils/security";
 
+import { useData } from "../../context/DataContext";
+import {
+  requestNotificationPermission,
+  isNativeMobile,
+} from "../../services/nativeMobile";
+import { reminderMinutes, reminderTime } from "../../utils/reminders";
+
+const leads = [1, 5, 10, 15, 30, 60, 120, 1440];
+
 interface TaskModalProps {
   show: boolean;
   onHide: () => void;
@@ -40,6 +49,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [category, setCategory] = React.useState("Trabalho");
   const [dueDate, setDueDate] = React.useState("");
   const [dueTime, setDueTime] = React.useState("");
+  const { preferences } = useData();
+  const [lead, setLead] = React.useState(0);
+  const reminder = reminderTime({ dueDate, dueTime }, lead);
+  const expired = reminder && Date.parse(reminder) <= Date.now();
   const [notes, setNotes] = React.useState("");
   const [isRecurrent, setIsRecurrent] = React.useState(false);
   const [recurrenceType, setRecurrenceType] =
@@ -49,6 +62,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   React.useEffect(() => {
     if (!show) return;
     setError(null);
+    setLead(editingTask ? reminderMinutes(editingTask) : 0);
     if (editingTask) {
       setTitle(editingTask.title);
       setDescription(editingTask.description || "");
@@ -82,6 +96,26 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       return;
     }
 
+    if (
+      reminder &&
+      Date.parse(reminder) <= Date.now() &&
+      Date.parse(reminder) !== Date.parse(editingTask?.reminder ?? "")
+    ) {
+      setError(
+        "O horário do aviso já passou. Altere o prazo ou selecione Sem lembrete.",
+      );
+      return;
+    }
+    if (
+      reminder &&
+      !expired &&
+      preferences.notifications &&
+      !window.taskhubDesktop &&
+      !isNativeMobile()
+    ) {
+      void requestNotificationPermission();
+    }
+
     onSave(
       {
         title: cleanTitle,
@@ -91,6 +125,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         category: sanitizeText(category, 40) || "Outros",
         dueDate: dueDate || undefined,
         dueTime: dueTime || undefined,
+        reminder,
         notes: sanitizeMultilineText(notes, 1000) || undefined,
         recurrence: isRecurrent
           ? { type: recurrenceType, interval: 1 }
@@ -208,6 +243,50 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               </Form.Group>
             </Col>
           </Row>
+
+          <Form.Group className="mb-3" controlId="taskReminder">
+            <Form.Label>Lembrete</Form.Label>
+            <Form.Select
+              value={lead}
+              disabled={!dueDate || !dueTime}
+              onChange={(e) => setLead(Number(e.target.value))}
+              aria-describedby="taskReminderHint"
+            >
+              <option value={0}>Sem lembrete</option>
+              {leads.map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {minutes === 1440
+                    ? "1 dia"
+                    : minutes === 120
+                      ? "2 horas"
+                      : minutes === 60
+                        ? "1 hora"
+                        : minutes === 1
+                          ? "1 minuto"
+                          : minutes + " minutos"}{" "}
+                  antes
+                </option>
+              ))}
+              {lead > 0 && !leads.includes(lead) && (
+                <option value={lead}>{lead} minutos antes</option>
+              )}
+            </Form.Select>
+            <Form.Text id="taskReminderHint">
+              {!dueDate || !dueTime
+                ? "Preencha a data e o horário para escolher um lembrete."
+                : !preferences.notifications
+                  ? "Ative as notificações nas configurações para receber avisos."
+                  : expired
+                    ? "O horário do aviso já passou. Escolha outra antecedência para receber o lembrete."
+                    : reminder
+                      ? "Aviso em " +
+                        new Date(reminder).toLocaleString("pt-BR", {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        })
+                      : "Escolha quanto tempo antes do vencimento quer receber o aviso."}
+            </Form.Text>
+          </Form.Group>
 
           <Row className="g-3 mb-3 align-items-center">
             <Col xs={12} sm={6}>

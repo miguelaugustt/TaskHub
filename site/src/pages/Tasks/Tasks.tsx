@@ -446,6 +446,9 @@ const TasksPage: React.FC = () => {
                             : "Sem prazo"}
                           {task.dueTime ? ` às ${task.dueTime}` : ""}
                         </span>
+                        {task.reminder && !done && task.status !== "cancelada" && (
+                          <span>Lembrete em {new Date(task.reminder).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span>
+                        )}
                         {task.status === "atrasada" && (
                           <span style={{ color: "var(--cv-danger-ink)", fontWeight: 600 }}>
                             · Atrasada
